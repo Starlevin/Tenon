@@ -1,0 +1,35 @@
+# Build outputs
+bin/
+obj/
+dist/
+publish/
+release/
+*.zip
+*.nupkg
+*.exe
+*.dll
+*.pdb
+
+# User runtime data & secrets (NEVER commit!)
+data/
+logs/
+*.log
+*pair*.json
+*token*.json
+*secret*.txt
+*settings*.json
+*policy*.json
+approvals.json
+devices.json
+ui-settings.json
+*.bak
+*.new
+*.tmp
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

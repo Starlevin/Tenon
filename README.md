@@ -1,0 +1,39 @@
+# LinkDesk
+
+**AI 电脑连接中心** —— 一款简洁、独立、开箱即用的 Windows 桌面软件，帮你把常用的各类 AI 助手安全连接到这台电脑。
+
+## 核心特点
+
+- **极简 4 页布局**：`主页` · `连接` · `动态与控制` · `设置`，告别杂乱的开发者调试面板。
+- **一站式连接各类 AI**：自动检测本机环境，支持接入 **Gemini 网页/桌面端、Muse、Google Antigravity、Claude Desktop / Code、OpenAI Codex、Cursor、Windsurf** 以及任意 MCP 客户端；支持一键复制地址或无损合并写入本地配置（写入前自动 `.bak` 备份）。
+- **全局总开关与安全预设**：随时一键暂停全部 AI 连接；内置「仅只读 / 均衡审批 / 完全放开」三档权限预设、常用文件夹管理与高危操作审批。
+- **独立运行与旧版兼容**：数据默认独立保存于 `%APPDATA%\LinkDesk\`，无硬编码路径；若本机已有 `ok-use Muse` 历史数据，可自动无损兼容读取。
+- **自动检查与平滑更新**：内置基于 GitHub Releases 的自动检查更新，下载后校验 `SHA-256` 并通过独立更新脚本自动覆盖重启，保留全部本地配置。
+- **双主题高质感 UI**：默认温暖浅色主题，支持一键切换静谧深色主题，系统托盘静默常驻。
+
+## 快速安装
+
+### 方式一：下载独立安装包（推荐）
+1. 前往 [Releases](https://github.com/Starlevin/LinkDesk/releases/latest) 下载 `LinkDesk-v*-win-x64.zip`。
+2. 解压后双击 `LinkDesk.exe` 即可直接运行（自包含 `.NET 9` 运行时，无需额外安装依赖）。
+3. 如需安装到系统目录并创建桌面/开始菜单快捷方式，在解压目录运行：
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -AutoStart -Launch
+   ```
+
+### 方式二：从源码构建
+需要 `.NET 9 SDK`（Windows）：
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 2.0.0
+```
+产物位于 `dist/`，包含便携文件夹、ZIP 压缩包与 `SHA256SUMS.txt`（可直接上传至 GitHub Release 触发客户端自动更新）。
+
+## 隐私与安全声明
+
+- 本软件为**本地运行工具**，不向任何第三方收集或上传你的个人数据、密钥或操作日志。
+- 独立访问令牌仅在本地保存 `SHA-256` 哈希，绝不保存明文。
+- `.gitignore` 已默认排除所有 `pair.json`、`tokens.json`、私钥与运行日志。
+
+## 许可证
+
+MIT License © 2026 Starlevin

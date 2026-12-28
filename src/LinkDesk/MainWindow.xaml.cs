@@ -1,0 +1,288 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using LinkDesk.Core;
+using LinkDesk.UI;
+using Wpf.Ui.Controls;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace LinkDesk;
+
+public interface ILinkDeskPage
+{
+    string PageTitle { get; }
+    Task ActivateAsync();
+    void Render();
+}
+
+public partial class MainWindow : FluentWindow
+{
+    private readonly LocalEngineClient _engine = new();
+    private readonly List<(string Title, SymbolRegular Icon, Func<UserControl> Factory)> _defs;
+    private readonly List<UserControl?> _pages = new();
+    private readonly List<RadioButton> _navButtons = new();
+    private readonly DispatcherTimer _healthTimer;
+    private readonly DispatcherTimer _toastTimer;
+    private readonly TrayService? _tray;
+    private readonly bool _previewMode;
+
+    private bool _exiting;
+    private bool _trayHintShown;
+    private bool _refreshing;
+    private int _currentIndex = -1;
+    private UpdateInfo? _pendingUpdate;
+
+    public bool EngineOnline { get; private set; }
+    public RemoteChannelSnapshot ChannelSnapshot { get; private set; } = new();
+
+    public MainWindow(bool startHidden = false, bool previewMode = false)
+    {
+        _previewMode = previewMode;
+        InitializeComponent();
+
+        VersionLabel.Text = $"v{UpdateService.GetCurrentVersion()}";
+
+        _defs = new()
+        {
+            ("主页", SymbolRegular.Home24, () => new HomePage(this)),
+            ("连接", SymbolRegular.PlugConnected24, () => new ConnectionsPage(this)),
+            ("动态与控制", SymbolRegular.History24, () => new ActivityPage(this)),
+            ("设置", SymbolRegular.Settings24, () => new SettingsPage(this))
+        };
+
+        for (int i = 0; i < _defs.Count; i++)
+        {
+            _pages.Add(null);
+            int idx = i;
+            var def = _defs[i];
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(new SymbolIcon
+            {
+                Symbol = def.Icon,
+                FontSize = 17,
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            row.Children.Add(new TextBlock { Text = def.Title, VerticalAlignment = VerticalAlignment.Center });
+
+            var btn = new RadioButton
+            {
+                Style = (Style)FindResource("SidebarNavStyle"),
+                Content = row
+            };
+            btn.Click += (_, _) => Navigate(idx);
+            _navButtons.Add(btn);
+            NavPanel.Children.Add(btn);
+        }
+
+        ThemeService.ThemeChanged += OnThemeChanged;
+        OnThemeChanged(ThemeService.IsDark);
+
+        if (!_previewMode)
+        {
+            _tray = new TrayService(
+                onOpen: () => Dispatcher.BeginInvoke(ShowFromTray),
+                onTogglePause: () => Dispatcher.BeginInvoke(() =>
+                {
+                    AppConfigStore.Current.GlobalEnabled = !AppConfigStore.Current.GlobalEnabled;
+                    AppConfigStore.Save();
+                    ShowToast(AppConfigStore.Current.GlobalEnabled ? "已恢复连接" : "已暂停全部连接", isWarning: !AppConfigStore.Current.GlobalEnabled);
+                    RenderCurrentPage();
+                }),
+                onCheckUpdate: () => Dispatcher.BeginInvoke(() => { ShowFromTray(); Navigate(3); _ = CheckUpdateSilentlyAsync(forceNotify: true); }),
+                onExit: () => Dispatcher.BeginInvoke(ExitApp));
+        }
+
+        _healthTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
+        _healthTimer.Tick += (_, _) => _ = RefreshAllAsync();
+
+        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer.Stop();
+            var anim = new DoubleAnimation(0, TimeSpan.FromMilliseconds(200));
+            anim.Completed += (_, _) => ToastBar.Visibility = Visibility.Collapsed;
+            ToastBar.BeginAnimation(OpacityProperty, anim);
+        };
+
+        Loaded += async (_, _) =>
+        {
+            Navigate(0);
+            _healthTimer.Start();
+            await RefreshAllAsync();
+            if (!_previewMode && AppConfigStore.Current.AutoCheckUpdates)
+            {
+                await Task.Delay(2200);
+                _ = CheckUpdateSilentlyAsync();
+            }
+        };
+
+        Closed += (_, _) =>
+        {
+            ThemeService.ThemeChanged -= OnThemeChanged;
+            _healthTimer.Stop();
+            _toastTimer.Stop();
+            _tray?.Dispose();
+        };
+    }
+
+    public void Navigate(int index)
+    {
+        if (index < 0 || index >= _defs.Count) return;
+        _currentIndex = index;
+        _navButtons[index].IsChecked = true;
+
+        var page = _pages[index] ??= _defs[index].Factory();
+        PageHost.Content = page;
+        PageHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(160)));
+
+        if (page is ILinkDeskPage lp)
+            _ = lp.ActivateAsync();
+    }
+
+    private void RenderCurrentPage()
+    {
+        if (_currentIndex >= 0 && _currentIndex < _pages.Count && _pages[_currentIndex] is ILinkDeskPage lp)
+            lp.Render();
+    }
+
+    public async Task RefreshAllAsync()
+    {
+        if (_refreshing) return;
+        _refreshing = true;
+        try
+        {
+            bool ok = false;
+            try
+            {
+                await _engine.GetStatusAsync().ConfigureAwait(false);
+                ok = true;
+            }
+            catch { }
+
+            var snap = await RemoteTunnelService.InspectAsync().ConfigureAwait(false);
+            EngineOnline = ok;
+            ChannelSnapshot = snap;
+
+            Dispatcher.Invoke(() =>
+            {
+                StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
+                    ok ? "OkBrush" : "WarnBrush");
+                StatusLabel.Text = ok ? "运行正常" : "等待本机引擎";
+                RenderCurrentPage();
+            });
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+    }
+
+    private async Task CheckUpdateSilentlyAsync(bool forceNotify = false)
+    {
+        var info = await UpdateService.CheckAsync();
+        if (!info.HasUpdate)
+        {
+            if (forceNotify)
+                ShowToast(string.IsNullOrEmpty(info.ErrorMessage) ? $"已是最新版本 v{info.CurrentVersion}" : info.ErrorMessage);
+            return;
+        }
+
+        if (!forceNotify && AppConfigStore.Current.SkippedVersion == info.LatestVersion)
+            return;
+
+        _pendingUpdate = info;
+        Dispatcher.Invoke(() =>
+        {
+            UpdateBannerText.Text = $"发现 LinkDesk 新版本 v{info.LatestVersion}（当前 v{info.CurrentVersion}），支持校验后一键升级。";
+            UpdateBanner.Visibility = Visibility.Visible;
+        });
+    }
+
+    private void OnUpdateNowClick(object sender, RoutedEventArgs e)
+    {
+        UpdateBanner.Visibility = Visibility.Collapsed;
+        Navigate(3);
+        if (_pendingUpdate != null)
+            ShowToast($"可在「软件更新」中一键升级到 v{_pendingUpdate.LatestVersion}");
+    }
+
+    private void OnDismissUpdateClick(object sender, RoutedEventArgs e)
+    {
+        UpdateBanner.Visibility = Visibility.Collapsed;
+        if (_pendingUpdate != null)
+        {
+            AppConfigStore.Current.SkippedVersion = _pendingUpdate.LatestVersion;
+            AppConfigStore.Save();
+        }
+    }
+
+    private void OnToggleThemeClick(object sender, RoutedEventArgs e)
+    {
+        ThemeService.Apply(ThemeService.IsDark ? "light" : "dark", this);
+        RenderCurrentPage();
+    }
+
+    private void OnThemeChanged(bool isDark)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            ThemeToggleIcon.Symbol = isDark ? SymbolRegular.WeatherSunny24 : SymbolRegular.WeatherMoon24;
+            WindowTitleBar.ApplicationTheme = isDark
+                ? Wpf.Ui.Appearance.ApplicationTheme.Dark
+                : Wpf.Ui.Appearance.ApplicationTheme.Light;
+            WindowTitleBar.ButtonsForeground = (System.Windows.Media.Brush)Application.Current.Resources["TextPrimaryBrush"];
+        });
+    }
+
+    public void ShowToast(string message, bool isError = false, bool isWarning = false)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => ShowToast(message, isError, isWarning));
+            return;
+        }
+        ToastText.Text = message;
+        ToastDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
+            isError ? "DangerBrush" : (isWarning ? "WarnBrush" : "OkBrush"));
+        ToastBar.Visibility = Visibility.Visible;
+        ToastBar.BeginAnimation(OpacityProperty, null);
+        ToastBar.Opacity = 1;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (!_previewMode && !_exiting && AppConfigStore.Current.MinimizeToTray)
+        {
+            e.Cancel = true;
+            Hide();
+            ShowInTaskbar = false;
+            if (!_trayHintShown)
+            {
+                _trayHintShown = true;
+                _tray?.ShowTip("LinkDesk 仍在后台运行", "双击系统托盘图标可重新打开主界面。");
+            }
+            return;
+        }
+        base.OnClosing(e);
+    }
+
+    public void ShowFromTray()
+    {
+        ShowInTaskbar = true;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    public void ExitApp()
+    {
+        _exiting = true;
+        _tray?.Dispose();
+        Application.Current.Shutdown(0);
+    }
+}
