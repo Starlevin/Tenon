@@ -188,7 +188,7 @@ public sealed class SettingsPage : UserControl, ILinkDeskPage
         var btnRepo = UiFactory.ActionBtn("修改更新仓库", null, ControlAppearance.Transparent);
         btnRepo.Click += (_, _) =>
         {
-            string? repo = AppDialogs.Input(_host, "设置 GitHub 更新仓库", "格式：owner/repo（例如 Starlevin/LinkDesk）", cfg.UpdateRepo);
+            string? repo = AppDialogs.Input(_host, "设置 GitHub 更新仓库", "格式：owner/repo（例如 Starlevin/Tenon）", cfg.UpdateRepo);
             if (string.IsNullOrWhiteSpace(repo) || !repo.Contains('/')) return;
             cfg.UpdateRepo = repo.Trim();
             AppConfigStore.Save();
@@ -285,9 +285,9 @@ public sealed class SettingsPage : UserControl, ILinkDeskPage
     {
         var dlg = new SaveFileDialog
         {
-            Title = "导出 LinkDesk 偏好配置（不含密钥）",
+            Title = "导出 Tenon 偏好配置（不含密钥）",
             Filter = "JSON 文件 (*.json)|*.json",
-            FileName = "linkdesk-config.json"
+            FileName = "tenon-config.json"
         };
         if (dlg.ShowDialog(_host) != true) return;
         File.WriteAllText(dlg.FileName, AppConfigStore.ExportSanitizedJson(), System.Text.Encoding.UTF8);

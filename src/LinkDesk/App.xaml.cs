@@ -29,6 +29,14 @@ public partial class App : Application
         var cfg = AppConfigStore.Load();
         ThemeService.Apply(cfg.ThemeMode, null, persist: false);
 
+        // 老用户零重新配对保护：检测到本机已有配对或旧版连接数据时，直接静默继承现有配置与权限
+        if (!cfg.OnboardingCompleted && (PairStore.Read().Exists || AppPaths.HasLegacyInstallation()))
+        {
+            cfg.OnboardingCompleted = true;
+            AppConfigStore.Save(cfg);
+            AppLog.Write("检测到已有连接配置，已自动保留原有配对与权限策略");
+        }
+
         if (!isPreview && !startInTray && !cfg.OnboardingCompleted)
         {
             var wizard = new OnboardingWindow();

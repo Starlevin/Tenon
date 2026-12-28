@@ -15,7 +15,7 @@ public sealed class TrayService : IDisposable
         appIcon = File.Exists(icoPath) ? new Icon(icoPath) : SystemIcons.Application;
 
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("打开 LinkDesk", null, (_, _) => onOpen());
+        menu.Items.Add("打开 Tenon", null, (_, _) => onOpen());
         menu.Items.Add("暂停 / 恢复全部连接", null, (_, _) => onTogglePause());
         menu.Items.Add("检查更新", null, (_, _) => onCheckUpdate());
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -24,7 +24,7 @@ public sealed class TrayService : IDisposable
         _icon = new Forms.NotifyIcon
         {
             Icon = appIcon,
-            Text = "LinkDesk · AI 电脑连接中心",
+            Text = "Tenon · 榫（AI 连接中心）",
             ContextMenuStrip = menu,
             Visible = true
         };

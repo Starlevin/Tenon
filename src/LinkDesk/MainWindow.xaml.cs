@@ -196,7 +196,7 @@ public partial class MainWindow : FluentWindow
         _pendingUpdate = info;
         Dispatcher.Invoke(() =>
         {
-            UpdateBannerText.Text = $"发现 LinkDesk 新版本 v{info.LatestVersion}（当前 v{info.CurrentVersion}），支持校验后一键升级。";
+            UpdateBannerText.Text = $"发现 Tenon 新版本 v{info.LatestVersion}（当前 v{info.CurrentVersion}），支持校验后一键升级。";
             UpdateBanner.Visibility = Visibility.Visible;
         });
     }
@@ -264,7 +264,7 @@ public partial class MainWindow : FluentWindow
             if (!_trayHintShown)
             {
                 _trayHintShown = true;
-                _tray?.ShowTip("LinkDesk 仍在后台运行", "双击系统托盘图标可重新打开主界面。");
+                _tray?.ShowTip("Tenon 仍在后台运行", "双击系统托盘图标可重新打开主界面。");
             }
             return;
         }

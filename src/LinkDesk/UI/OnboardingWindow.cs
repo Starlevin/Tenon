@@ -17,7 +17,7 @@ public sealed class OnboardingWindow : Window
 
     public OnboardingWindow(Window? owner = null)
     {
-        Title = "欢迎使用 LinkDesk";
+        Title = "欢迎使用 Tenon";
         Width = 580;
         Height = 470;
         WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
@@ -44,7 +44,7 @@ public sealed class OnboardingWindow : Window
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var btnSkip = UiFactory.ActionBtn("跳过", null, ControlAppearance.Transparent);
-        btnSkip.Click += (_, _) => Finish();
+        btnSkip.Click += (_, _) => Finish(applyPreset: false);
         footer.Children.Add(btnSkip);
 
         var navBtns = new StackPanel { Orientation = Orientation.Horizontal };
@@ -55,7 +55,7 @@ public sealed class OnboardingWindow : Window
         btnNext.Click += (_, _) =>
         {
             if (_step < 2) { _step++; RenderStep(); }
-            else Finish();
+            else Finish(applyPreset: true);
         };
         navBtns.Children.Add(btnPrev);
         navBtns.Children.Add(btnNext);
@@ -77,7 +77,7 @@ public sealed class OnboardingWindow : Window
         if (_step == 0)
         {
             _body.Children.Add(UiFactory.PageTitle("把你常用的 AI 连到这台电脑"));
-            _body.Children.Add(UiFactory.PageSubtitle("LinkDesk 会在本机为你建立安全、统一、随时可暂停的连接通道，不收集任何个人数据。"));
+            _body.Children.Add(UiFactory.PageSubtitle("Tenon 会在本机为你建立安全、统一、随时可暂停的连接通道，不收集任何个人数据。"));
 
             var list = new StackPanel { Margin = new Thickness(0, 20, 0, 0) };
             bool engineCfg = LocalEngineClient.IsConfigured();
@@ -176,9 +176,11 @@ public sealed class OnboardingWindow : Window
         return card;
     }
 
-    private void Finish()
+    private void Finish(bool applyPreset)
     {
-        AccessPolicyStore.ApplyPreset(_selectedPreset);
+        // 保护既有连接策略：若本机已有 access-policy.json 且用户跳过引导，则绝不覆盖
+        if (applyPreset || !File.Exists(AccessPolicyStore.ActivePath))
+            AccessPolicyStore.ApplyPreset(_selectedPreset);
         if (_selectedAis.Count > 0)
             AppConfigStore.Current.EnabledConnectors = _selectedAis.ToList();
         AppConfigStore.Current.OnboardingCompleted = true;

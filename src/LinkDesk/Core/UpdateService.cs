@@ -36,7 +36,7 @@ public static class UpdateService
     private static HttpClient CreateClient()
     {
         var c = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("LinkDesk-Updater/2.0");
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("Tenon-Updater/2.1");
         c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return c;
     }
@@ -146,7 +146,7 @@ public static class UpdateService
             throw new InvalidOperationException("当前 Release 未附带可自动更新的 ZIP 安装包");
 
         Directory.CreateDirectory(AppPaths.UpdatesDir);
-        string safeName = string.IsNullOrWhiteSpace(info.AssetName) ? $"LinkDesk-{info.LatestVersion}.zip" : info.AssetName;
+        string safeName = string.IsNullOrWhiteSpace(info.AssetName) ? $"Tenon-{info.LatestVersion}.zip" : info.AssetName;
         string zipPath = Path.Combine(AppPaths.UpdatesDir, safeName);
 
         progress?.Report(("正在下载新版本安装包…", 10));
@@ -189,7 +189,7 @@ public static class UpdateService
         string targetDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string scriptPath = Path.Combine(AppPaths.UpdatesDir, "apply-update.ps1");
         int currentPid = Environment.ProcessId;
-        string exeName = "LinkDesk.exe";
+        string exeName = "Tenon.exe";
 
         // 独立 PowerShell 更新脚本：等进程退出 → 解压到临时目录 → 覆盖安装目录 → 重新启动
         string ps1 = $@"
@@ -197,7 +197,7 @@ $ErrorActionPreference = 'Stop'
 $pidToWait = {currentPid}
 $zipPath = '{EscapePs(zipPath)}'
 $targetDir = '{EscapePs(targetDir)}'
-$stageDir = Join-Path $env:TEMP ('linkdesk-upd-' + [Guid]::NewGuid().ToString('N'))
+$stageDir = Join-Path $env:TEMP ('tenon-upd-' + [Guid]::NewGuid().ToString('N'))
 
 for ($i = 0; $i -lt 40; $i++) {{
     if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) {{ break }}

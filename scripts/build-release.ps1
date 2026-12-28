@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$Version = '2.0.0',
+    [string]$Version = '2.1.0',
     [switch]$FrameworkDependent
 )
 
@@ -8,8 +8,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $csproj = Join-Path $root 'src\LinkDesk\LinkDesk.csproj'
 $distDir = Join-Path $root 'dist'
-$stageDir = Join-Path $distDir "LinkDesk-v$Version-win-x64"
-$zipPath = Join-Path $distDir "LinkDesk-v$Version-win-x64.zip"
+$stageDir = Join-Path $distDir "Tenon-v$Version-win-x64"
+$zipPath = Join-Path $distDir "Tenon-v$Version-win-x64.zip"
 $sumsPath = Join-Path $distDir 'SHA256SUMS.txt'
 
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
@@ -17,7 +17,7 @@ if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recu
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 
 $selfContained = if ($FrameworkDependent) { 'false' } else { 'true' }
-Write-Host "[LinkDesk] Publishing v$Version (win-x64, self-contained=$selfContained)..." -ForegroundColor Cyan
+Write-Host "[Tenon] Publishing v$Version (win-x64, self-contained=$selfContained)..." -ForegroundColor Cyan
 
 dotnet publish $csproj `
     -c Release `
@@ -40,14 +40,14 @@ if (Test-Path -LiteralPath (Join-Path $root 'web\index.html')) {
     Copy-Item -LiteralPath (Join-Path $root 'web\index.html') -Destination (Join-Path $stageDir 'web\index.html') -Force
 }
 
-Write-Host "[LinkDesk] Packing ZIP..." -ForegroundColor Cyan
+Write-Host "[Tenon] Packing ZIP..." -ForegroundColor Cyan
 Compress-Archive -Path (Join-Path $stageDir '*') -DestinationPath $zipPath -CompressionLevel Optimal
 
 $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $zipName = Split-Path -Leaf $zipPath
 "$hash  $zipName" | Set-Content -LiteralPath $sumsPath -Encoding ascii
 
-Write-Host "[LinkDesk] Release package ready:" -ForegroundColor Green
+Write-Host "[Tenon] Release package ready:" -ForegroundColor Green
 Write-Host "  ZIP:    $zipPath"
 Write-Host "  SHA256: $hash"
 Write-Host "  Sums:   $sumsPath"

@@ -196,7 +196,7 @@ public static class RemoteTunnelService
 
     /// <summary>开机自启开关（写入 HKCU Run）。</summary>
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RunValue = "LinkDesk";
+    private const string RunValue = "Tenon";
 
     public static bool IsAutoStartEnabled()
     {
@@ -214,7 +214,7 @@ public static class RemoteTunnelService
                         ?? Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey, true);
         if (enabled)
         {
-            string exe = Path.Combine(AppContext.BaseDirectory, "LinkDesk.exe");
+            string exe = Path.Combine(AppContext.BaseDirectory, "Tenon.exe");
             key.SetValue(RunValue, $"\"{exe}\" --tray");
         }
         else

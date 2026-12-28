@@ -29,7 +29,7 @@ public sealed class AppConfig
     [JsonPropertyName("auto_check_updates")] public bool AutoCheckUpdates { get; set; } = true;
 
     /// <summary>用于检查更新的 GitHub 仓库（owner/repo）。</summary>
-    [JsonPropertyName("update_repo")] public string UpdateRepo { get; set; } = "Starlevin/LinkDesk";
+    [JsonPropertyName("update_repo")] public string UpdateRepo { get; set; } = "Starlevin/Tenon";
 
     /// <summary>上次检查更新的时间。</summary>
     [JsonPropertyName("last_update_check")] public string LastUpdateCheck { get; set; } = "";
