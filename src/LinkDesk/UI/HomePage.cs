@@ -7,24 +7,23 @@ using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace LinkDesk.UI;
 
-/// <summary>主页：一眼看清连接状态、总开关、已接入的 AI 与最近 5 条人话动态。</summary>
+/// <summary>苹果风主页：总览状态卡 + 彩色图标 AI Bento 网格 + 内嵌分割线动态列表。</summary>
 public sealed class HomePage : UserControl, ILinkDeskPage
 {
     public string PageTitle => "主页";
 
     private readonly MainWindow _host;
-    private readonly StackPanel _root = new() { Margin = new Thickness(0, 0, 16, 24) };
+    private readonly StackPanel _root = new() { Margin = new Thickness(0, 0, 18, 28) };
 
     public HomePage(MainWindow host)
     {
         _host = host;
-        var scroll = new ScrollViewer
+        Content = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = _root
         };
-        Content = scroll;
     }
 
     public Task ActivateAsync()
@@ -59,27 +58,26 @@ public sealed class HomePage : UserControl, ILinkDeskPage
 
         _root.Children.Add(UiFactory.PageHeader(
             "主页",
-            $"{Environment.MachineName} · 已连接 {connectedCount} 个 AI 客户端",
+            $"{Environment.MachineName} · 已接入 {connectedCount} 个 AI 客户端",
             btnRefresh, btnAdd));
 
-        // 1. 核心状态与总开关卡
+        // 1. Apple 系统设置风顶部主状态卡
         var hero = new Grid();
         hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         hero.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        string iconBg = !globalOn ? "WarnSoftBrush" : (engineOk ? "OkSoftBrush" : "DangerSoftBrush");
-        string iconFg = !globalOn ? "WarnBrush" : (engineOk ? "OkBrush" : "DangerBrush");
+        string glyphColor = !globalOn ? "SysOrangeBrush" : (engineOk ? "SysGreenBrush" : "SysGrayBrush");
         SymbolRegular sym = !globalOn ? SymbolRegular.PauseCircle24 : (engineOk ? SymbolRegular.ShieldCheckmark24 : SymbolRegular.PlugDisconnected24);
-        hero.Children.Add(UiFactory.IconTile(sym, iconBg, iconFg, 48));
+        hero.Children.Add(UiFactory.AppleGlyph(sym, glyphColor, 48, 12));
 
         var heroText = new StackPanel { Margin = new Thickness(16, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
         var hTitle = new TextBlock
         {
-            Text = !globalOn ? "已暂停所有 AI 连接" : (engineOk ? "一切就绪，安全运行中" : "正在等待本机引擎启动"),
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold
+            Text = !globalOn ? "已暂停全部 AI 连接" : (engineOk ? "一切就绪，安全运行中" : "正在等待本机引擎"),
+            FontSize = 18.5,
+            FontWeight = FontWeights.Bold
         };
         hTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         titleRow.Children.Add(hTitle);
@@ -92,12 +90,12 @@ public sealed class HomePage : UserControl, ILinkDeskPage
         heroText.Children.Add(titleRow);
 
         string hDescText = !globalOn
-            ? "当前不会响应任何外部 AI 的电脑操作请求，重新打开总开关即可恢复。"
+            ? "当前不会响应任何外部 AI 的电脑操作请求，重新打开右侧开关即可恢复。"
             : (engineOk
                 ? (snap.TailscaleOnline
-                    ? $"永久远程域名已就绪（{snap.TailscaleDns}），手机与网页 AI 可随时安全连接。"
-                    : "本机 AI 工具已就绪；如需手机或网页 AI 远程连接，请前往「连接」开启远程通道。")
-                : "点击「修复连接」可自动检查并拉起本机引擎与后台代理。");
+                    ? $"永久域名已就绪（{snap.TailscaleDns}），手机与网页 AI 随时可连。"
+                    : "本机 AI 工具已就绪；如需远程接入，请在「连接」中配置远程通道。")
+                : "点击「修复连接」可自动检查并拉起本机引擎与代理服务。");
         var hDesc = UiFactory.MutedText(hDescText, 12.5);
         hDesc.Margin = new Thickness(0, 5, 0, 0);
         heroText.Children.Add(hDesc);
@@ -121,7 +119,7 @@ public sealed class HomePage : UserControl, ILinkDeskPage
         var toggle = new ToggleSwitch
         {
             IsChecked = globalOn,
-            OnContent = "允许连接",
+            OnContent = "已开启",
             OffContent = "已暂停"
         };
         toggle.Click += (_, _) =>
@@ -130,42 +128,41 @@ public sealed class HomePage : UserControl, ILinkDeskPage
             AppConfigStore.Current.GlobalEnabled = on;
             AppConfigStore.Save();
             try { PairStore.SetDesktopEnabled(on); } catch { }
-            _host.ShowToast(on ? "已恢复 AI 连接" : "已暂停所有 AI 连接", isWarning: !on);
+            _host.ShowToast(on ? "已恢复 AI 连接" : "已暂停全部 AI 连接", isWarning: !on);
             Render();
         };
         rightOps.Children.Add(toggle);
         Grid.SetColumn(rightOps, 2);
         hero.Children.Add(rightOps);
 
-        _root.Children.Add(UiFactory.Card(hero, padding: new Thickness(22, 20, 22, 20), margin: new Thickness(0, 0, 0, 22)));
+        _root.Children.Add(UiFactory.Card(hero, padding: new Thickness(22, 20, 22, 20), margin: new Thickness(0, 0, 0, 24)));
 
-        // 2. 已接入的 AI（2x2 简洁卡片网格）
-        var aiHead = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        // 2. 常用 AI Bento 2x2 卡片网格
+        var aiHead = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         aiHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         aiHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         aiHead.Children.Add(UiFactory.SectionTitle("常用 AI 连接"));
-        var btnAllAi = UiFactory.ActionBtn("管理全部", null, ControlAppearance.Transparent, new Thickness(6, 2, 6, 2));
+        var btnAllAi = UiFactory.ActionBtn("管理全部", null, ControlAppearance.Transparent, new Thickness(6, 2, 4, 2));
         btnAllAi.Click += (_, _) => _host.Navigate(1);
         Grid.SetColumn(btnAllAi, 1);
         aiHead.Children.Add(btnAllAi);
         _root.Children.Add(aiHead);
 
-        var aiGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 22) };
+        var aiGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 24) };
         for (int i = 0; i < featured.Count; i++)
         {
-            var item = featured[i];
-            var card = BuildAiCard(item);
-            card.Margin = new Thickness(i % 2 == 0 ? 0 : 6, 0, i % 2 == 0 ? 6 : 0, 12);
+            var card = BuildAiCard(featured[i]);
+            card.Margin = new Thickness(i % 2 == 0 ? 0 : 7, 0, i % 2 == 0 ? 7 : 0, 14);
             aiGrid.Children.Add(card);
         }
         _root.Children.Add(aiGrid);
 
-        // 3. 最近动态（仅 5 条人话摘要）
-        var actHead = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        // 3. 最近动态（macOS Grouped Inset List）
+        var actHead = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         actHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         actHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         actHead.Children.Add(UiFactory.SectionTitle("最近动态"));
-        var btnAllLog = UiFactory.ActionBtn("查看全部", null, ControlAppearance.Transparent, new Thickness(6, 2, 6, 2));
+        var btnAllLog = UiFactory.ActionBtn("查看全部", null, ControlAppearance.Transparent, new Thickness(6, 2, 4, 2));
         btnAllLog.Click += (_, _) => _host.Navigate(2);
         Grid.SetColumn(btnAllLog, 1);
         actHead.Children.Add(btnAllLog);
@@ -177,23 +174,21 @@ public sealed class HomePage : UserControl, ILinkDeskPage
             _root.Children.Add(UiFactory.EmptyState(
                 SymbolRegular.History24,
                 "还没有操作记录",
-                "等 Gemini、Muse 或其他 AI 助手通过这里协作时，动态会以清晰的人话实时显示。"));
+                "等 Gemini、Muse 或其他 AI 助手协作时，动态会以清晰的人话实时显示。"));
         }
         else
         {
-            var list = new StackPanel();
-            for (int i = 0; i < recent.Count; i++)
+            var rows = recent.Select(entry =>
             {
-                var entry = recent[i];
-                var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
+                var row = new Grid { Margin = new Thickness(0, 11, 0, 11) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 var time = new TextBlock
                 {
                     Text = entry.Time,
-                    FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas"),
+                    FontFamily = new System.Windows.Media.FontFamily("SF Mono, Cascadia Mono, Consolas"),
                     FontSize = 12,
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -202,8 +197,9 @@ public sealed class HomePage : UserControl, ILinkDeskPage
 
                 var msg = new TextBlock
                 {
-                    Text = $"{entry.Title}",
-                    FontSize = 13,
+                    Text = entry.Title,
+                    FontSize = 13.5,
+                    FontWeight = FontWeights.Medium,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -217,16 +213,9 @@ public sealed class HomePage : UserControl, ILinkDeskPage
                     entry.Success ? "OkBrush" : "DangerBrush");
                 Grid.SetColumn(status, 2);
                 row.Children.Add(status);
-
-                list.Children.Add(row);
-                if (i < recent.Count - 1)
-                {
-                    var sep = new Border { Height = 1, Margin = new Thickness(0, 4, 0, 4) };
-                    sep.SetResourceReference(Border.BackgroundProperty, "BorderBrushSubtle");
-                    list.Children.Add(sep);
-                }
-            }
-            _root.Children.Add(UiFactory.Card(list, padding: new Thickness(18, 10, 18, 10)));
+                return (UIElement)row;
+            });
+            _root.Children.Add(UiFactory.GroupedList(rows, dividerIndent: 76));
         }
     }
 
@@ -236,14 +225,14 @@ public sealed class HomePage : UserControl, ILinkDeskPage
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        top.Children.Add(UiFactory.IconTile(
+        top.Children.Add(UiFactory.AppleGlyph(
             UiFactory.ConnectorIcon(item.Id),
-            item.Connected ? "AccentSoftBrush" : "SurfaceSubtleBrush",
-            item.Connected ? "AccentBrush" : "TextMutedBrush",
-            36));
+            item.Connected ? UiFactory.ConnectorColorKey(item.Id) : "SysGrayBrush",
+            36, 9));
 
-        var info = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        var info = new StackPanel { Margin = new Thickness(13, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         var nm = new TextBlock { Text = item.Name, FontSize = 14, FontWeight = FontWeights.SemiBold };
         nm.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         var desc = UiFactory.MutedText(item.Tagline, 11.5);
@@ -255,13 +244,27 @@ public sealed class HomePage : UserControl, ILinkDeskPage
 
         var pill = UiFactory.StatusBadge(
             item.StatusText,
-            item.Connected ? "OkSoftBrush" : "SurfaceSubtleBrush",
+            item.Connected ? "OkSoftBrush" : "SurfaceHoverBrush",
             item.Connected ? "OkBrush" : "TextMutedBrush");
+        pill.Margin = new Thickness(0, 0, 8, 0);
         Grid.SetColumn(pill, 2);
         top.Children.Add(pill);
 
-        var card = UiFactory.Card(top, padding: new Thickness(16, 15, 16, 15));
+        var chevron = new SymbolIcon
+        {
+            Symbol = SymbolRegular.ChevronRight24,
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center,
+            Opacity = 0.55
+        };
+        chevron.SetResourceReference(Control.ForegroundProperty, "TextMutedBrush");
+        Grid.SetColumn(chevron, 3);
+        top.Children.Add(chevron);
+
+        var card = UiFactory.Card(top, padding: new Thickness(16, 16, 14, 16));
         card.Cursor = System.Windows.Input.Cursors.Hand;
+        card.MouseEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "SurfaceHoverBrush");
+        card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
         card.MouseLeftButtonUp += (_, _) =>
         {
             AppDialogs.ShowConnectorGuide(_host, item, () =>

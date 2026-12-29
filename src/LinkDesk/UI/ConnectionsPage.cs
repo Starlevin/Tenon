@@ -6,13 +6,13 @@ using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace LinkDesk.UI;
 
-/// <summary>连接中心：管理所有 AI 客户端接入、远程访问通道、独立令牌与多台电脑。</summary>
+/// <summary>苹果风连接中心：Grouped Inset Lists 清晰展示远程通道、AI 客户端库与可选令牌/设备。</summary>
 public sealed class ConnectionsPage : UserControl, ILinkDeskPage
 {
     public string PageTitle => "连接";
 
     private readonly MainWindow _host;
-    private readonly StackPanel _root = new() { Margin = new Thickness(0, 0, 16, 24) };
+    private readonly StackPanel _root = new() { Margin = new Thickness(0, 0, 18, 28) };
     private readonly Dictionary<string, bool> _deviceStatus = new();
 
     public ConnectionsPage(MainWindow host)
@@ -42,34 +42,30 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
         btnRefresh.Click += async (_, _) =>
         {
             await _host.RefreshAllAsync();
-            _host.ShowToast("已重新检测本机 AI 客户端与远程通道");
+            _host.ShowToast("已重新检测 AI 客户端与远程通道");
         };
         _root.Children.Add(UiFactory.PageHeader(
             "连接",
-            "自动探测已安装的 AI 软件，一键复制地址或写入本地配置",
+            "自动探测已安装的 AI 软件，一键复制地址或无损写入配置",
             btnRefresh));
 
-        // 1. 远程通道摘要卡
-        var remote = new StackPanel();
-        remote.Children.Add(UiFactory.SectionTitle("远程访问通道"));
-        var rSub = UiFactory.MutedText("供手机端及 Gemini / Muse 等网页 AI 安全回连这台电脑。", 12);
-        rSub.Margin = new Thickness(0, 3, 0, 12);
-        remote.Children.Add(rSub);
+        // 1. 远程访问通道（Grouped Inset List）
+        var rTitle = UiFactory.SectionTitle("远程访问通道");
+        rTitle.Margin = new Thickness(4, 0, 0, 10);
+        _root.Children.Add(rTitle);
 
-        remote.Children.Add(ChannelRow(
-            "Tailscale 永久域名",
-            snap.TailscaleOnline ? $"在线 · {snap.TailscaleDns}" : snap.TailscaleStateText,
-            snap.TailscaleOnline));
-        remote.Children.Add(ChannelRow(
-            "Gemini 永久 MCP 代理",
-            snap.Proxy18791Online ? "运行中（独立系统托管）" : "未运行",
-            snap.Proxy18791Online));
-        remote.Children.Add(ChannelRow(
-            "Muse 桥接通道",
-            snap.Bridge18797Online || snap.Muse18790Online ? "运行中" : "未运行",
-            snap.Bridge18797Online || snap.Muse18790Online));
+        var channelRows = new List<UIElement>
+        {
+            ChannelRow("Tailscale 永久域名", SymbolRegular.Globe24, "SysBlueBrush",
+                snap.TailscaleOnline ? $"在线 · {snap.TailscaleDns}" : snap.TailscaleStateText, snap.TailscaleOnline),
+            ChannelRow("Gemini 永久 MCP 代理", SymbolRegular.Sparkle24, "SysIndigoBrush",
+                snap.Proxy18791Online ? "运行中（系统任务独立保活）" : "未运行", snap.Proxy18791Online),
+            ChannelRow("Muse 桥接通道", SymbolRegular.Phone24, "SysGreenBrush",
+                snap.Bridge18797Online || snap.Muse18790Online ? "运行中" : "未运行", snap.Bridge18797Online || snap.Muse18790Online)
+        };
+        _root.Children.Add(UiFactory.GroupedList(channelRows, dividerIndent: 44, margin: new Thickness(0, 0, 0, 12)));
 
-        var rBtns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+        var rBtns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 24) };
         if (!string.IsNullOrWhiteSpace(snap.DetectedGeminiMcpUrl))
         {
             var copyGemini = UiFactory.ActionBtn("复制 Gemini 永久地址", SymbolRegular.Copy24, ControlAppearance.Primary);
@@ -101,35 +97,30 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
             _ = _host.RefreshAllAsync();
         };
         rBtns.Children.Add(btnSetUrl);
-        remote.Children.Add(rBtns);
+        _root.Children.Add(rBtns);
 
-        _root.Children.Add(UiFactory.Card(remote, margin: new Thickness(0, 0, 0, 22)));
-
-        // 2. AI 客户端库
+        // 2. AI 客户端列表（Grouped Inset List + 右箭头）
         var catHead = UiFactory.SectionTitle("AI 客户端");
-        catHead.Margin = new Thickness(0, 0, 0, 12);
+        catHead.Margin = new Thickness(4, 0, 0, 10);
         _root.Children.Add(catHead);
 
-        var listStack = new StackPanel();
-        for (int i = 0; i < catalog.Count; i++)
+        var aiRows = catalog.Select(item =>
         {
-            var item = catalog[i];
-            var row = new Grid { Margin = new Thickness(0, 8, 0, 8) };
+            var row = new Grid { Margin = new Thickness(0, 11, 0, 11), Background = System.Windows.Media.Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            row.Children.Add(UiFactory.IconTile(
+            row.Children.Add(UiFactory.AppleGlyph(
                 UiFactory.ConnectorIcon(item.Id),
-                item.Connected ? "AccentSoftBrush" : "SurfaceSubtleBrush",
-                item.Connected ? "AccentBrush" : "TextMutedBrush",
-                36));
+                item.Connected ? UiFactory.ConnectorColorKey(item.Id) : "SysGrayBrush",
+                32, 8));
 
-            var info = new StackPanel { Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+            var info = new StackPanel { Margin = new Thickness(13, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
             var nm = new TextBlock { Text = item.Name, FontSize = 13.5, FontWeight = FontWeights.SemiBold };
             nm.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-            var desc = UiFactory.MutedText(item.Tagline, 12);
+            var desc = UiFactory.MutedText(item.Tagline, 11.5);
             info.Children.Add(nm);
             info.Children.Add(desc);
             Grid.SetColumn(info, 1);
@@ -137,14 +128,18 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
 
             var badge = UiFactory.StatusBadge(
                 item.StatusText,
-                item.Connected ? "OkSoftBrush" : "SurfaceSubtleBrush",
+                item.Connected ? "OkSoftBrush" : "SurfaceHoverBrush",
                 item.Connected ? "OkBrush" : "TextMutedBrush");
             badge.Margin = new Thickness(0, 0, 10, 0);
             Grid.SetColumn(badge, 2);
             row.Children.Add(badge);
 
-            var btnCfg = UiFactory.ActionBtn(item.Connected ? "查看" : "配置");
-            btnCfg.Click += (_, _) =>
+            var chevron = new SymbolIcon { Symbol = SymbolRegular.ChevronRight24, FontSize = 14, Opacity = 0.55 };
+            chevron.SetResourceReference(Control.ForegroundProperty, "TextMutedBrush");
+            Grid.SetColumn(chevron, 3);
+            row.Children.Add(chevron);
+
+            row.MouseLeftButtonUp += (_, _) =>
             {
                 AppDialogs.ShowConnectorGuide(_host, item, () =>
                 {
@@ -152,42 +147,37 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
                     Render();
                 });
             };
-            Grid.SetColumn(btnCfg, 3);
-            row.Children.Add(btnCfg);
+            return (UIElement)row;
+        });
+        _root.Children.Add(UiFactory.GroupedList(aiRows, dividerIndent: 45, margin: new Thickness(0, 0, 0, 22)));
 
-            listStack.Children.Add(row);
-            if (i < catalog.Count - 1)
-            {
-                var sep = new Border { Height = 1, Margin = new Thickness(0, 4, 0, 4) };
-                sep.SetResourceReference(Border.BackgroundProperty, "BorderBrushSubtle");
-                listStack.Children.Add(sep);
-            }
-        }
-        _root.Children.Add(UiFactory.Card(listStack, padding: new Thickness(18, 10, 18, 10), margin: new Thickness(0, 0, 0, 22)));
-
-        // 3. 独立令牌管理（可折叠保持干净）
+        // 3. 折叠高级项
         _root.Children.Add(BuildTokensExpander());
-
-        // 4. 多台电脑
         _root.Children.Add(BuildDevicesExpander());
     }
 
-    private FrameworkElement ChannelRow(string name, string detail, bool online)
+    private static UIElement ChannelRow(string name, SymbolRegular icon, string colorKey, string detail, bool online)
     {
-        var row = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+        var row = new Grid { Margin = new Thickness(0, 11, 0, 11) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var left = new StackPanel();
-        var t = new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.Medium };
+        row.Children.Add(UiFactory.AppleGlyph(icon, online ? colorKey : "SysGrayBrush", 30, 8));
+
+        var left = new StackPanel { Margin = new Thickness(14, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        var t = new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeights.Medium };
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         var d = UiFactory.MutedText(detail, 11.5);
         left.Children.Add(t);
         left.Children.Add(d);
+        Grid.SetColumn(left, 1);
         row.Children.Add(left);
 
-        var pill = UiFactory.StatusBadge(online ? "在线" : "未就绪", online ? "OkSoftBrush" : "SurfaceSubtleBrush", online ? "OkBrush" : "TextMutedBrush");
-        Grid.SetColumn(pill, 1);
+        var pill = UiFactory.StatusBadge(online ? "在线" : "未就绪",
+            online ? "OkSoftBrush" : "SurfaceHoverBrush",
+            online ? "OkBrush" : "TextMutedBrush");
+        Grid.SetColumn(pill, 2);
         row.Children.Add(pill);
         return row;
     }
@@ -198,7 +188,7 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
         var pair = PairStore.Read();
         var sp = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
 
-        sp.Children.Add(UiFactory.MutedText($"主配对指纹：{PairStore.MaskFingerprint(pair.Hash)}（仅在本地保存哈希，不保存明文）", 12));
+        sp.Children.Add(UiFactory.MutedText($"主配对指纹：{PairStore.MaskFingerprint(pair.Hash)}（仅存 SHA-256 哈希，不存明文）", 12));
         var topBtns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 10) };
         var btnIssue = UiFactory.ActionBtn("签发新令牌", SymbolRegular.Add24, ControlAppearance.Primary);
         btnIssue.Click += (_, _) =>
@@ -241,7 +231,9 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
             t.SetResourceReference(TextBlock.ForegroundProperty, tk.Revoked ? "TextMutedBrush" : "TextPrimaryBrush");
             r.Children.Add(t);
 
-            var pill = UiFactory.StatusBadge(tk.Revoked ? "已吊销" : tk.Scope, tk.Revoked ? "DangerSoftBrush" : "AccentSoftBrush", tk.Revoked ? "DangerBrush" : "AccentBrush");
+            var pill = UiFactory.StatusBadge(tk.Revoked ? "已吊销" : tk.Scope,
+                tk.Revoked ? "DangerSoftBrush" : "AccentSoftBrush",
+                tk.Revoked ? "DangerBrush" : "AccentBrush");
             pill.Margin = new Thickness(8, 0, 8, 0);
             Grid.SetColumn(pill, 1);
             r.Children.Add(pill);
@@ -267,7 +259,7 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
         {
             Header = $"独立访问令牌（{tokens.Count(t => !t.Revoked)} 个有效）",
             IsExpanded = false,
-            Margin = new Thickness(0, 0, 0, 14),
+            Margin = new Thickness(0, 0, 0, 12),
             Content = sp
         };
     }
@@ -276,7 +268,6 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
     {
         var devices = DeviceStore.Load();
         var sp = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
         var btnProbe = UiFactory.ActionBtn("探测全部", SymbolRegular.Pulse24);
         btnProbe.Click += async (_, _) =>
@@ -312,7 +303,7 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
             r.Children.Add(t);
             bool probed = _deviceStatus.TryGetValue(d.Id, out bool online);
             var pill = UiFactory.StatusBadge(probed ? (online ? "在线" : "离线") : "未检测",
-                probed ? (online ? "OkSoftBrush" : "DangerSoftBrush") : "SurfaceSubtleBrush",
+                probed ? (online ? "OkSoftBrush" : "DangerSoftBrush") : "SurfaceHoverBrush",
                 probed ? (online ? "OkBrush" : "DangerBrush") : "TextMutedBrush");
             Grid.SetColumn(pill, 1);
             r.Children.Add(pill);
@@ -323,7 +314,7 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
         {
             Header = $"我的电脑（{devices.Count} 台）",
             IsExpanded = false,
-            Margin = new Thickness(0, 0, 0, 14),
+            Margin = new Thickness(0, 0, 0, 12),
             Content = sp
         };
     }

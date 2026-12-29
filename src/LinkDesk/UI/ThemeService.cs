@@ -7,8 +7,8 @@ using Wpf.Ui.Controls;
 namespace LinkDesk.UI;
 
 /// <summary>
-/// 极简商业级双主题引擎（温暖浅色 / 静谧深色）。
-/// 单一深海青强调色、克制中性灰阶、极细边框，摒弃浮夸光球与重阴影。
+/// Apple macOS 风格双主题引擎（Sequoia 灵感：雾灰浅色 / 曜石深色 + System Blue 单一强调色）。
+/// 配合分组圆角卡片、极细 Hairline 边框与弥散环境微阴影，呈现干净通透的原生质感。
 /// </summary>
 public static class ThemeService
 {
@@ -36,8 +36,8 @@ public static class ThemeService
             AppConfigStore.Save();
         }
 
-        string accentHex = dark ? "#2DD4BF" : "#0F766E";
-        string accentHoverHex = dark ? "#5EEAD4" : "#115E59";
+        string accentHex = dark ? "#0A84FF" : "#007AFF";
+        string accentHoverHex = dark ? "#409CFF" : "#0066D6";
 
         try
         {
@@ -55,60 +55,82 @@ public static class ThemeService
         var r = Application.Current.Resources;
         if (dark)
         {
-            r["CanvasBrush"] = Brush("#111214");
-            r["SidebarBrush"] = Brush("#141518");
-            r["TopBarBrush"] = Brush("#141518");
-            r["SurfaceBrush"] = Brush("#191B1F");
-            r["SurfaceSubtleBrush"] = Brush("#1F2126");
-            r["SurfaceHoverBrush"] = Brush("#26282E");
-            r["BorderBrushSubtle"] = Brush("#2A2C33");
-            r["BorderBrushStrong"] = Brush("#3B3E47");
-            r["InputBrush"] = Brush("#15171A");
-            r["TextPrimaryBrush"] = Brush("#F2F2F3");
-            r["TextSecondaryBrush"] = Brush("#A7A9B2");
-            r["TextMutedBrush"] = Brush("#747781");
-            r["AccentBrush"] = Brush("#2DD4BF");
-            r["AccentSoftBrush"] = Brush("#1E2DD4BF");
-            r["AccentTextBrush"] = Brush("#0A1D1B");
-            r["NavActiveBrush"] = Brush("#23252C");
-            r["NavHoverBrush"] = Brush("#1B1D22");
-            r["OkBrush"] = Brush("#34D399");
-            r["OkSoftBrush"] = Brush("#1E34D399");
-            r["WarnBrush"] = Brush("#FBBF24");
-            r["WarnSoftBrush"] = Brush("#1EFBBF24");
-            r["DangerBrush"] = Brush("#F87171");
-            r["DangerSoftBrush"] = Brush("#1EF87171");
-            r["InfoBannerBrush"] = Brush("#17282A");
-            r["InfoBannerBorderBrush"] = Brush("#254A48");
+            r["CanvasBrush"] = Brush("#1C1C1E");
+            r["SidebarBrush"] = Brush("#242426");
+            r["TopBarBrush"] = Brush("#1C1C1E");
+            r["SurfaceBrush"] = Brush("#2C2C2E");
+            r["SurfaceSubtleBrush"] = Brush("#232325");
+            r["SurfaceHoverBrush"] = Brush("#363639");
+            r["SegmentTrackBrush"] = Brush("#3A3A3C");
+            r["SegmentThumbBrush"] = Brush("#636366");
+            r["BorderBrushSubtle"] = Brush("#3A3A3D");
+            r["BorderBrushStrong"] = Brush("#48484A");
+            r["HairlineBrush"] = Brush("#3D3D40");
+            r["InputBrush"] = Brush("#232325");
+            r["TextPrimaryBrush"] = Brush("#F5F5F7");
+            r["TextSecondaryBrush"] = Brush("#AEAEB2");
+            r["TextMutedBrush"] = Brush("#8E8E93");
+            r["AccentBrush"] = Brush("#5EB1FF");
+            r["AccentSoftBrush"] = Brush("#260A84FF");
+            r["AccentTextBrush"] = Brush("#FFFFFF");
+            // 覆盖 WPF-UI 深色主按钮/开关前景为纯白，更贴合 Apple System Blue
+            r["TextOnAccentFillColorPrimaryBrush"] = Brush("#FFFFFF");
+            r["AccentButtonForeground"] = Brush("#FFFFFF");
+            r["AccentButtonForegroundPointerOver"] = Brush("#FFFFFF");
+            r["ToggleSwitchKnobFillOn"] = Brush("#FFFFFF");
+            r["ToggleSwitchKnobFillOnPointerOver"] = Brush("#FFFFFF");
+            r["NavActiveBrush"] = Brush("#3A3A3D");
+            r["NavHoverBrush"] = Brush("#2E2E31");
+            r["OkBrush"] = Brush("#30D158");
+            r["OkSoftBrush"] = Brush("#2230D158");
+            r["WarnBrush"] = Brush("#FF9F0A");
+            r["WarnSoftBrush"] = Brush("#22FF9F0A");
+            r["DangerBrush"] = Brush("#FF453A");
+            r["DangerSoftBrush"] = Brush("#22FF453A");
+            r["InfoBannerBrush"] = Brush("#1A2D40");
+            r["InfoBannerBorderBrush"] = Brush("#264A6E");
+            r["ShadowColor"] = Color.FromArgb(65, 0, 0, 0);
         }
         else
         {
-            r["CanvasBrush"] = Brush("#F7F6F3");
-            r["SidebarBrush"] = Brush("#F1F0EC");
-            r["TopBarBrush"] = Brush("#F7F6F3");
+            r["CanvasBrush"] = Brush("#F5F5F7");
+            r["SidebarBrush"] = Brush("#ECECEF");
+            r["TopBarBrush"] = Brush("#F5F5F7");
             r["SurfaceBrush"] = Brush("#FFFFFF");
-            r["SurfaceSubtleBrush"] = Brush("#FAF9F7");
-            r["SurfaceHoverBrush"] = Brush("#F2F1ED");
-            r["BorderBrushSubtle"] = Brush("#E6E4DF");
-            r["BorderBrushStrong"] = Brush("#D4D1C9");
+            r["SurfaceSubtleBrush"] = Brush("#F9F9FB");
+            r["SurfaceHoverBrush"] = Brush("#F2F2F7");
+            r["SegmentTrackBrush"] = Brush("#E5E5EA");
+            r["SegmentThumbBrush"] = Brush("#FFFFFF");
+            r["BorderBrushSubtle"] = Brush("#E5E5EA");
+            r["BorderBrushStrong"] = Brush("#D1D1D6");
+            r["HairlineBrush"] = Brush("#E8E8ED");
             r["InputBrush"] = Brush("#FFFFFF");
-            r["TextPrimaryBrush"] = Brush("#18181B");
-            r["TextSecondaryBrush"] = Brush("#52525B");
-            r["TextMutedBrush"] = Brush("#7E7D78");
-            r["AccentBrush"] = Brush("#0F766E");
-            r["AccentSoftBrush"] = Brush("#140F766E");
+            r["TextPrimaryBrush"] = Brush("#1D1D1F");
+            r["TextSecondaryBrush"] = Brush("#6E6E73");
+            r["TextMutedBrush"] = Brush("#8E8E93");
+            r["AccentBrush"] = Brush("#007AFF");
+            r["AccentSoftBrush"] = Brush("#18007AFF");
             r["AccentTextBrush"] = Brush("#FFFFFF");
             r["NavActiveBrush"] = Brush("#FFFFFF");
-            r["NavHoverBrush"] = Brush("#E8E6E1");
-            r["OkBrush"] = Brush("#15803D");
-            r["OkSoftBrush"] = Brush("#ECFDF3");
-            r["WarnBrush"] = Brush("#B45309");
-            r["WarnSoftBrush"] = Brush("#FEF3C7");
-            r["DangerBrush"] = Brush("#B91C1C");
-            r["DangerSoftBrush"] = Brush("#FEE2E2");
-            r["InfoBannerBrush"] = Brush("#E6F4F2");
-            r["InfoBannerBorderBrush"] = Brush("#BEE0DC");
+            r["NavHoverBrush"] = Brush("#E1E1E6");
+            r["OkBrush"] = Brush("#248A3D");
+            r["OkSoftBrush"] = Brush("#E8F8EC");
+            r["WarnBrush"] = Brush("#B25000");
+            r["WarnSoftBrush"] = Brush("#FFF4E0");
+            r["DangerBrush"] = Brush("#D70015");
+            r["DangerSoftBrush"] = Brush("#FFEBEA");
+            r["InfoBannerBrush"] = Brush("#EBF3FF");
+            r["InfoBannerBorderBrush"] = Brush("#C5DDFF");
+            r["ShadowColor"] = Color.FromArgb(14, 0, 0, 0);
         }
+
+        // Apple 系统级语义彩色圆角图标色
+        r["SysBlueBrush"] = Brush(dark ? "#0A84FF" : "#007AFF");
+        r["SysGreenBrush"] = Brush(dark ? "#30D158" : "#34C759");
+        r["SysOrangeBrush"] = Brush(dark ? "#FF9F0A" : "#FF9500");
+        r["SysIndigoBrush"] = Brush(dark ? "#5E5CE6" : "#5856D6");
+        r["SysGrayBrush"] = Brush(dark ? "#636366" : "#8E8E93");
+        r["SysTealBrush"] = Brush(dark ? "#64D2FF" : "#32ADE6");
 
         var win = window ?? (Application.Current.MainWindow as FluentWindow);
         if (win != null)

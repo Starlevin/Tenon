@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using Wpf.Ui.Controls;
 using Button = Wpf.Ui.Controls.Button;
@@ -8,16 +9,37 @@ using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace LinkDesk.UI;
 
-/// <summary>统一 UI 构件工厂：确保全应用保持一致的留白、圆角（12/8px）、字阶与边框质感。</summary>
+/// <summary>
+/// Apple macOS 风格组件工厂：
+/// - 分组圆角卡片（14px 大圆角 + Hairline 边框 + 极淡弥散环境微阴影）
+/// - Grouped Inset List（内嵌分割线列表）
+/// - Segmented Control（苹果式灰轨白滑块分段切换器）
+/// - System Settings 彩色圆角小方格图标
+/// </summary>
 public static class UiFactory
 {
+    public static DropShadowEffect SoftCardShadow()
+    {
+        var color = Application.Current.Resources["ShadowColor"] is Color c
+            ? c
+            : Color.FromArgb(14, 0, 0, 0);
+        return new DropShadowEffect
+        {
+            Color = color,
+            BlurRadius = 16,
+            ShadowDepth = 2,
+            Direction = 270,
+            Opacity = 1.0
+        };
+    }
+
     public static TextBlock PageTitle(string text)
     {
         var tb = new TextBlock
         {
             Text = text,
-            FontSize = 24,
-            FontWeight = FontWeights.SemiBold
+            FontSize = 26,
+            FontWeight = FontWeights.Bold
         };
         tb.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         return tb;
@@ -32,7 +54,7 @@ public static class UiFactory
             Margin = new Thickness(0, 4, 0, 0),
             TextWrapping = TextWrapping.Wrap
         };
-        tb.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+        tb.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         return tb;
     }
 
@@ -41,10 +63,11 @@ public static class UiFactory
         var tb = new TextBlock
         {
             Text = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(4, 0, 0, 0)
         };
-        tb.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        tb.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         return tb;
     }
 
@@ -62,7 +85,7 @@ public static class UiFactory
 
     public static Grid PageHeader(string title, string subtitle, params FrameworkElement[] actions)
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 22) };
+        var grid = new Grid { Margin = new Thickness(0, 2, 0, 22) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -89,19 +112,104 @@ public static class UiFactory
         return grid;
     }
 
-    public static Border Card(UIElement child, Thickness? padding = null, Thickness? margin = null, bool subtle = false)
+    public static Border Card(UIElement child, Thickness? padding = null, Thickness? margin = null, bool subtle = false, bool shadow = true)
     {
         var border = new Border
         {
             Child = child,
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(14),
             BorderThickness = new Thickness(1),
             Padding = padding ?? new Thickness(20),
-            Margin = margin ?? new Thickness(0)
+            Margin = margin ?? new Thickness(0),
+            SnapsToDevicePixels = true
         };
         border.SetResourceReference(Border.BackgroundProperty, subtle ? "SurfaceSubtleBrush" : "SurfaceBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSubtle");
+        if (shadow && !subtle)
+            border.Effect = SoftCardShadow();
         return border;
+    }
+
+    /// <summary>macOS System Settings 标志性的 Grouped Inset List 容器。</summary>
+    public static Border GroupedList(IEnumerable<UIElement> rows, double dividerIndent = 0, Thickness? margin = null)
+    {
+        var stack = new StackPanel();
+        var list = rows.ToList();
+        for (int i = 0; i < list.Count; i++)
+        {
+            stack.Children.Add(list[i]);
+            if (i < list.Count - 1)
+            {
+                var sep = new Border
+                {
+                    Height = 1,
+                    Margin = new Thickness(dividerIndent, 0, 0, 0),
+                    Opacity = 0.85
+                };
+                sep.SetResourceReference(Border.BackgroundProperty, "HairlineBrush");
+                stack.Children.Add(sep);
+            }
+        }
+        return Card(stack, padding: new Thickness(18, 4, 18, 4), margin: margin);
+    }
+
+    /// <summary>macOS 风格 Segmented Control（灰底轨道 + 浮起高亮胶囊滑块）。</summary>
+    public static Border SegmentedControl(
+        IReadOnlyList<(string Id, string Label)> options,
+        string activeId,
+        Action<string> onSelect)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var (id, label) in options)
+        {
+            bool active = string.Equals(id, activeId, StringComparison.OrdinalIgnoreCase);
+            var text = new TextBlock
+            {
+                Text = label,
+                FontSize = 12.5,
+                FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            text.SetResourceReference(TextBlock.ForegroundProperty, active ? "TextPrimaryBrush" : "TextSecondaryBrush");
+
+            var seg = new Border
+            {
+                Child = text,
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(14, 6, 14, 6),
+                Margin = new Thickness(2),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            if (active)
+            {
+                seg.SetResourceReference(Border.BackgroundProperty, "SegmentThumbBrush");
+                seg.Effect = new DropShadowEffect
+                {
+                    Color = Color.FromArgb(ThemeService.IsDark ? (byte)60 : (byte)22, 0, 0, 0),
+                    BlurRadius = 6,
+                    ShadowDepth = 1,
+                    Direction = 270
+                };
+            }
+            else
+            {
+                seg.Background = Brushes.Transparent;
+            }
+            string capture = id;
+            seg.MouseLeftButtonUp += (_, _) => onSelect(capture);
+            row.Children.Add(seg);
+        }
+
+        var track = new Border
+        {
+            Child = row,
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(2),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        track.SetResourceReference(Border.BackgroundProperty, "SegmentTrackBrush");
+        return track;
     }
 
     public static Border StatusBadge(string text, string bgKey, string fgKey)
@@ -139,12 +247,35 @@ public static class UiFactory
         return pill;
     }
 
+    /// <summary>Apple System Settings 风格彩色圆角小方格图标。</summary>
+    public static Border AppleGlyph(SymbolRegular symbol, string bgBrushKey, double size = 28, double radius = 7)
+    {
+        var icon = new SymbolIcon
+        {
+            Symbol = symbol,
+            FontSize = size * 0.56,
+            Foreground = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var box = new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(radius),
+            Child = icon,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        box.SetResourceReference(Border.BackgroundProperty, bgBrushKey);
+        return box;
+    }
+
     public static Border IconTile(SymbolRegular symbol, string bgKey, string fgKey, double size = 38)
     {
         var icon = new SymbolIcon
         {
             Symbol = symbol,
-            FontSize = size * 0.48,
+            FontSize = size * 0.50,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -154,7 +285,7 @@ public static class UiFactory
         {
             Width = size,
             Height = size,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(size * 0.27),
             Child = icon,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -174,7 +305,7 @@ public static class UiFactory
             sp.Children.Add(new SymbolIcon
             {
                 Symbol = icon.Value,
-                FontSize = 15,
+                FontSize = 14,
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center
             });
@@ -183,7 +314,7 @@ public static class UiFactory
         {
             Text = text,
             FontSize = 12.5,
-            FontWeight = appearance == ControlAppearance.Primary ? FontWeights.SemiBold : FontWeights.Normal,
+            FontWeight = appearance == ControlAppearance.Primary ? FontWeights.SemiBold : FontWeights.Medium,
             VerticalAlignment = VerticalAlignment.Center
         });
 
@@ -191,28 +322,36 @@ public static class UiFactory
         {
             Content = sp,
             Appearance = appearance,
-            Padding = padding ?? new Thickness(13, 7, 13, 7),
-            CornerRadius = new CornerRadius(8),
+            Padding = padding ?? new Thickness(14, 7, 14, 7),
+            CornerRadius = new CornerRadius(999),
             Cursor = System.Windows.Input.Cursors.Hand
         };
         if (appearance == ControlAppearance.Transparent)
         {
             btn.BorderThickness = new Thickness(0);
-            btn.Background = System.Windows.Media.Brushes.Transparent;
+            btn.Background = Brushes.Transparent;
+        }
+        else if (appearance == ControlAppearance.Primary)
+        {
+            btn.Foreground = Brushes.White;
+            if (sp.Children.Count > 0 && sp.Children[0] is SymbolIcon symIcon)
+                symIcon.Foreground = Brushes.White;
+            foreach (var ch in sp.Children)
+                if (ch is TextBlock tb) tb.Foreground = Brushes.White;
         }
         return btn;
     }
 
     public static Border Divider()
     {
-        var b = new Border { Height = 1, Margin = new Thickness(0, 14, 0, 14) };
-        b.SetResourceReference(Border.BackgroundProperty, "BorderBrushSubtle");
+        var b = new Border { Height = 1, Margin = new Thickness(0, 12, 0, 12) };
+        b.SetResourceReference(Border.BackgroundProperty, "HairlineBrush");
         return b;
     }
 
     public static FrameworkElement SettingRow(string title, string description, FrameworkElement control)
     {
-        var grid = new Grid { Margin = new Thickness(0, 8, 0, 8) };
+        var grid = new Grid { Margin = new Thickness(0, 12, 0, 12) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -241,7 +380,7 @@ public static class UiFactory
         var sym = new SymbolIcon
         {
             Symbol = icon,
-            FontSize = 30,
+            FontSize = 32,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 10)
         };
@@ -249,7 +388,7 @@ public static class UiFactory
         var t = new TextBlock
         {
             Text = title,
-            FontSize = 14,
+            FontSize = 14.5,
             FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center
         };
@@ -274,7 +413,7 @@ public static class UiFactory
             action.HorizontalAlignment = HorizontalAlignment.Center;
             sp.Children.Add(action);
         }
-        return Card(sp, padding: new Thickness(12), subtle: true);
+        return Card(sp, padding: new Thickness(12), subtle: true, shadow: false);
     }
 
     public static SymbolRegular ConnectorIcon(string id) => id switch
@@ -287,5 +426,17 @@ public static class UiFactory
         "cursor" => SymbolRegular.Cursor24,
         "windsurf" => SymbolRegular.Globe24,
         _ => SymbolRegular.PlugConnected24
+    };
+
+    public static string ConnectorColorKey(string id) => id switch
+    {
+        "gemini" => "SysBlueBrush",
+        "muse" => "SysIndigoBrush",
+        "antigravity" => "SysTealBrush",
+        "claude" => "SysOrangeBrush",
+        "codex" => "SysGrayBrush",
+        "cursor" => "SysGreenBrush",
+        "windsurf" => "SysBlueBrush",
+        _ => "SysGrayBrush"
     };
 }

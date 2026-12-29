@@ -14,10 +14,10 @@
     <Title>Tenon · 榫（AI 电脑连接中心）</Title>
     <Description>榫（Tenon）：将各类 AI 助手严丝合缝地连接到你的 Windows 电脑，保留现有配对、独立可装、支持自动更新。</Description>
     <Company>Starlevin</Company>
-    <Version>2.1.0</Version>
-    <AssemblyVersion>2.1.0.0</AssemblyVersion>
-    <FileVersion>2.1.0.0</FileVersion>
-    <InformationalVersion>2.1.0</InformationalVersion>
+    <Version>2.2.0</Version>
+    <AssemblyVersion>2.2.0.0</AssemblyVersion>
+    <FileVersion>2.2.0.0</FileVersion>
+    <InformationalVersion>2.2.0</InformationalVersion>
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
 

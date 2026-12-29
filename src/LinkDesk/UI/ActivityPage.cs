@@ -9,44 +9,31 @@ using TextBox = Wpf.Ui.Controls.TextBox;
 
 namespace LinkDesk.UI;
 
-/// <summary>动态与控制：实时动态 | 待审批 | 远程看屏，底层窗口/进程/命令全部折叠到按需高级工具。</summary>
+/// <summary>苹果风动态与控制页：Segmented Control 切换 + 内嵌分割线动态列表 + 折叠高级工具。</summary>
 public sealed class ActivityPage : UserControl, ILinkDeskPage
 {
     public string PageTitle => "动态与控制";
 
     private readonly MainWindow _host;
     private readonly LocalEngineClient _engine = new();
+    private readonly StackPanel _segHost = new() { Margin = new Thickness(0, 0, 0, 16) };
     private readonly StackPanel _content = new();
-    private int _tab; // 0=动态 1=审批 2=控屏
+    private string _tab = "logs"; // logs / approvals / screen
 
     public ActivityPage(MainWindow host)
     {
         _host = host;
-        var root = new StackPanel { Margin = new Thickness(0, 0, 16, 24) };
+        var root = new StackPanel { Margin = new Thickness(0, 0, 18, 28) };
 
         var btnRefresh = UiFactory.ActionBtn("刷新", SymbolRegular.ArrowClockwise24);
         btnRefresh.Click += (_, _) => Render();
-        root.Children.Add(UiFactory.PageHeader("动态与控制", "查看 AI 做过什么、处理待确认请求，或按需查看当前屏幕", btnRefresh));
-
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
-        string[] labels = { "操作动态", "待审批", "屏幕预览" };
-        for (int i = 0; i < labels.Length; i++)
-        {
-            int idx = i;
-            var b = UiFactory.ActionBtn(labels[i], null, ControlAppearance.Secondary);
-            b.Tag = idx;
-            b.Margin = new Thickness(0, 0, 8, 0);
-            b.Click += (_, _) => { _tab = idx; RenderTabBar(tabs); RenderBody(); };
-            tabs.Children.Add(b);
-        }
-        RenderTabBar(tabs);
-        root.Children.Add(tabs);
+        root.Children.Add(UiFactory.PageHeader("动态与控制", "查看 AI 操作轨迹、审批请求，或按需预览屏幕画面", btnRefresh));
+        root.Children.Add(_segHost);
         root.Children.Add(_content);
 
-        // 高级运维工具（折叠收起，保持主界面清爽但能力 100% 保留）
         var advExpander = new Expander
         {
-            Header = "高级本机工具（打开的窗口 / 正在运行程序 / 临时命令）",
+            Header = "高级本机工具（窗口 / 进程 / 临时命令）",
             IsExpanded = false,
             Margin = new Thickness(0, 22, 0, 0),
             Content = BuildAdvancedTools()
@@ -69,26 +56,21 @@ public sealed class ActivityPage : UserControl, ILinkDeskPage
 
     public void Render()
     {
-        RenderBody();
-    }
-
-    private void RenderTabBar(StackPanel tabs)
-    {
         int pendingCount = ApprovalStore.Load().Count(x => x.Status == "pending");
-        for (int i = 0; i < tabs.Children.Count; i++)
-        {
-            if (tabs.Children[i] is not Wpf.Ui.Controls.Button b) continue;
-            b.Appearance = i == _tab ? ControlAppearance.Primary : ControlAppearance.Secondary;
-            if (i == 1)
-                b.Content = pendingCount > 0 ? $"待审批（{pendingCount}）" : "待审批";
-        }
-    }
+        _segHost.Children.Clear();
+        _segHost.Children.Add(UiFactory.SegmentedControl(
+            new[]
+            {
+                ("logs", "操作动态"),
+                ("approvals", pendingCount > 0 ? $"待审批 ({pendingCount})" : "待审批"),
+                ("screen", "屏幕预览")
+            },
+            _tab,
+            id => { _tab = id; Render(); }));
 
-    private void RenderBody()
-    {
         _content.Children.Clear();
-        if (_tab == 0) RenderLogs();
-        else if (_tab == 1) RenderApprovals();
+        if (_tab == "logs") RenderLogs();
+        else if (_tab == "approvals") RenderApprovals();
         else RenderScreen();
     }
 
@@ -100,37 +82,30 @@ public sealed class ActivityPage : UserControl, ILinkDeskPage
             _content.Children.Add(UiFactory.EmptyState(SymbolRegular.History24, "暂无动态记录", "当已连接的 AI 读取文件、截屏或运行命令时，记录会出现在这里。"));
             return;
         }
-        var sp = new StackPanel();
-        for (int i = 0; i < items.Count; i++)
+        var rows = items.Select(e =>
         {
-            var e = items[i];
-            var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
+            var row = new Grid { Margin = new Thickness(0, 11, 0, 11) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var tm = new TextBlock { Text = e.Time, FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var tm = new TextBlock { Text = e.Time, FontFamily = new System.Windows.Media.FontFamily("SF Mono, Cascadia Mono, Consolas"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             tm.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
             row.Children.Add(tm);
 
-            var title = new TextBlock { Text = $"{e.Title}  ·  {e.Source}", FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var title = new TextBlock { Text = $"{e.Title}  ·  {e.Source}", FontSize = 13.5, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             title.SetResourceReference(TextBlock.ForegroundProperty, e.Success ? "TextPrimaryBrush" : "DangerBrush");
             Grid.SetColumn(title, 1);
             row.Children.Add(title);
 
-            var badge = UiFactory.StatusBadge(e.Success ? "完成" : "失败", e.Success ? "OkSoftBrush" : "DangerSoftBrush", e.Success ? "OkBrush" : "DangerBrush");
+            var badge = UiFactory.StatusBadge(e.Success ? "完成" : "失败",
+                e.Success ? "OkSoftBrush" : "DangerSoftBrush",
+                e.Success ? "OkBrush" : "DangerBrush");
             Grid.SetColumn(badge, 2);
             row.Children.Add(badge);
-
-            sp.Children.Add(row);
-            if (i < items.Count - 1)
-            {
-                var sep = new Border { Height = 1, Margin = new Thickness(0, 3, 0, 3) };
-                sep.SetResourceReference(Border.BackgroundProperty, "BorderBrushSubtle");
-                sp.Children.Add(sep);
-            }
-        }
-        _content.Children.Add(UiFactory.Card(sp, padding: new Thickness(18, 10, 18, 10)));
+            return (UIElement)row;
+        });
+        _content.Children.Add(UiFactory.GroupedList(rows, dividerIndent: 76));
     }
 
     private void RenderApprovals()
@@ -142,10 +117,9 @@ public sealed class ActivityPage : UserControl, ILinkDeskPage
             return;
         }
 
-        var list = new StackPanel();
-        foreach (var it in pending)
+        var rows = pending.Select(it =>
         {
-            var inner = new Grid();
+            var inner = new Grid { Margin = new Thickness(0, 12, 0, 12) };
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -153,7 +127,7 @@ public sealed class ActivityPage : UserControl, ILinkDeskPage
             var head = new TextBlock { Text = $"{it.Tool}（来自 {it.TokenLabel}）", FontSize = 14, FontWeight = FontWeights.SemiBold };
             head.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
             var desc = UiFactory.MutedText(it.Summary, 12.5);
-            desc.Margin = new Thickness(0, 4, 0, 0);
+            desc.Margin = new Thickness(0, 3, 0, 0);
             left.Children.Add(head);
             left.Children.Add(desc);
             inner.Children.Add(left);
@@ -169,10 +143,9 @@ public sealed class ActivityPage : UserControl, ILinkDeskPage
             btns.Children.Add(no);
             Grid.SetColumn(btns, 1);
             inner.Children.Add(btns);
-
-            list.Children.Add(UiFactory.Card(inner, margin: new Thickness(0, 0, 0, 10)));
-        }
-        _content.Children.Add(list);
+            return (UIElement)inner;
+        });
+        _content.Children.Add(UiFactory.GroupedList(rows));
     }
 
     private void RenderScreen()
@@ -180,7 +153,7 @@ public sealed class ActivityPage : UserControl, ILinkDeskPage
         var sp = new StackPanel();
         var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
         var preview = new System.Windows.Controls.Image { MaxHeight = 420, Stretch = System.Windows.Media.Stretch.Uniform };
-        var status = UiFactory.MutedText("点击「捕获当前屏幕」预览主显示器画面（不会干扰鼠标键盘）。", 12.5);
+        var status = UiFactory.MutedText("点击「捕获当前屏幕」预览主显示器画面（不会抢占鼠标键盘）。", 12.5);
         status.VerticalAlignment = VerticalAlignment.Center;
         status.Margin = new Thickness(12, 0, 0, 0);
 
@@ -221,7 +194,7 @@ public sealed class ActivityPage : UserControl, ILinkDeskPage
         top.Children.Add(btnCap);
         top.Children.Add(status);
         sp.Children.Add(top);
-        sp.Children.Add(UiFactory.Card(preview, padding: new Thickness(10), subtle: true));
+        sp.Children.Add(UiFactory.Card(preview, padding: new Thickness(10), subtle: true, shadow: false));
         _content.Children.Add(UiFactory.Card(sp));
     }
 
@@ -235,7 +208,7 @@ public sealed class ActivityPage : UserControl, ILinkDeskPage
             MaxHeight = 260,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas"),
+            FontFamily = new System.Windows.Media.FontFamily("SF Mono, Cascadia Mono, Consolas"),
             FontSize = 11.5,
             Padding = new Thickness(10),
             Text = "按需点击上方按钮查看实时结果。",

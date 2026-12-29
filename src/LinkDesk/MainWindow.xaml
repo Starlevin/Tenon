@@ -4,9 +4,9 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="Tenon · 榫"
                  Width="1120"
-                 Height="720"
+                 Height="740"
                  MinWidth="920"
-                 MinHeight="600"
+                 MinHeight="620"
                  Background="{DynamicResource CanvasBrush}"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
@@ -15,11 +15,11 @@
                  Icon="moon.ico">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="216" />
+            <ColumnDefinition Width="228" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- 左侧极简导航栏 -->
+        <!-- macOS 风格柔和雾面侧栏 -->
         <Border Grid.Column="0"
                 Background="{DynamicResource SidebarBrush}"
                 BorderBrush="{DynamicResource BorderBrushSubtle}"
@@ -34,29 +34,29 @@
                 <!-- 品牌头 -->
                 <StackPanel Grid.Row="0" Margin="18,22,16,20" Orientation="Horizontal">
                     <Image Source="pack://application:,,,/logo.png"
-                           Width="32"
-                           Height="32"
-                           Margin="0,0,10,0"
+                           Width="36"
+                           Height="36"
+                           Margin="0,0,11,0"
                            RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Tenon"
-                                   FontSize="16"
-                                   FontWeight="SemiBold"
+                                   FontSize="16.5"
+                                   FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="榫 · AI 连接中心"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
 
-                <!-- 4 项一级导航 -->
+                <!-- 4 项 macOS 彩色小方格导航 -->
                 <StackPanel x:Name="NavPanel" Grid.Row="1" />
 
-                <!-- 底部状态与日夜切换 -->
+                <!-- 底部极简状态胶囊与日夜切换 -->
                 <Border Grid.Row="2"
                         Margin="12,8,12,14"
-                        Padding="12,10"
-                        CornerRadius="10"
+                        Padding="12,9"
+                        CornerRadius="12"
                         Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource BorderBrushSubtle}"
                         BorderThickness="1">
@@ -77,16 +77,18 @@
                             <TextBlock x:Name="StatusLabel"
                                        Text="检测中…"
                                        FontSize="12"
-                                       FontWeight="Medium"
+                                       FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
                             <TextBlock x:Name="VersionLabel"
-                                       Text="v2.1.0"
+                                       Text="v2.2.0"
                                        FontSize="10.5"
                                        Foreground="{DynamicResource TextMutedBrush}" />
                         </StackPanel>
                         <ui:Button x:Name="ThemeToggleBtn"
                                    Grid.Column="2"
                                    Appearance="Transparent"
+                                   BorderThickness="0"
+                                   CornerRadius="999"
                                    Padding="6"
                                    ToolTip="切换浅色 / 深色"
                                    Click="OnToggleThemeClick">
@@ -100,7 +102,7 @@
         <!-- 右侧内容区 -->
         <Grid Grid.Column="1" Background="{DynamicResource CanvasBrush}">
             <Grid.RowDefinitions>
-                <RowDefinition Height="42" />
+                <RowDefinition Height="40" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
@@ -113,12 +115,12 @@
                          ShowClose="True"
                          Background="{DynamicResource TopBarBrush}" />
 
-            <!-- 自动更新轻提示横条（检测到新版本时浮出） -->
+            <!-- 自动更新轻提示条 -->
             <Border x:Name="UpdateBanner"
                     Grid.Row="1"
-                    Margin="28,4,28,0"
-                    Padding="14,9"
-                    CornerRadius="10"
+                    Margin="32,4,32,0"
+                    Padding="16,10"
+                    CornerRadius="12"
                     Visibility="Collapsed"
                     Background="{DynamicResource InfoBannerBrush}"
                     BorderBrush="{DynamicResource InfoBannerBorderBrush}"
@@ -131,16 +133,19 @@
                     <TextBlock x:Name="UpdateBannerText"
                                VerticalAlignment="Center"
                                FontSize="12.5"
+                               FontWeight="Medium"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
                         <ui:Button Content="立即更新"
                                    Appearance="Primary"
-                                   Padding="12,4"
+                                   CornerRadius="999"
+                                   Padding="13,5"
                                    FontSize="12"
                                    Click="OnUpdateNowClick" />
                         <ui:Button Content="稍后"
                                    Appearance="Transparent"
-                                   Padding="10,4"
+                                   BorderThickness="0"
+                                   Padding="10,5"
                                    FontSize="12"
                                    Margin="6,0,0,0"
                                    Click="OnDismissUpdateClick" />
@@ -148,16 +153,20 @@
                 </Grid>
             </Border>
 
-            <!-- 页面宿主 + Toast -->
-            <Grid Grid.Row="2" Margin="28,16,12,0">
-                <ContentPresenter x:Name="PageHost" />
+            <!-- 主页面容器（带柔和微上浮淡入） -->
+            <Grid Grid.Row="2" Margin="32,14,14,0">
+                <ContentPresenter x:Name="PageHost">
+                    <ContentPresenter.RenderTransform>
+                        <TranslateTransform x:Name="PageSlide" Y="0" />
+                    </ContentPresenter.RenderTransform>
+                </ContentPresenter>
 
                 <Border x:Name="ToastBar"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Bottom"
-                        Margin="0,0,0,18"
+                        Margin="0,0,18,18"
                         Padding="14,9"
-                        CornerRadius="8"
+                        CornerRadius="999"
                         BorderThickness="1"
                         Visibility="Collapsed"
                         Background="{DynamicResource SurfaceBrush}"
@@ -172,6 +181,7 @@
                                  Fill="{DynamicResource OkBrush}" />
                         <TextBlock x:Name="ToastText"
                                    FontSize="12.5"
+                                   FontWeight="Medium"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                     </StackPanel>
                 </Border>

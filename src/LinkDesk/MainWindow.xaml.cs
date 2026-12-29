@@ -20,7 +20,7 @@ public interface ILinkDeskPage
 public partial class MainWindow : FluentWindow
 {
     private readonly LocalEngineClient _engine = new();
-    private readonly List<(string Title, SymbolRegular Icon, Func<UserControl> Factory)> _defs;
+    private readonly List<(string Title, SymbolRegular Icon, string ColorKey, Func<UserControl> Factory)> _defs;
     private readonly List<UserControl?> _pages = new();
     private readonly List<RadioButton> _navButtons = new();
     private readonly DispatcherTimer _healthTimer;
@@ -46,10 +46,10 @@ public partial class MainWindow : FluentWindow
 
         _defs = new()
         {
-            ("主页", SymbolRegular.Home24, () => new HomePage(this)),
-            ("连接", SymbolRegular.PlugConnected24, () => new ConnectionsPage(this)),
-            ("动态与控制", SymbolRegular.History24, () => new ActivityPage(this)),
-            ("设置", SymbolRegular.Settings24, () => new SettingsPage(this))
+            ("主页", SymbolRegular.Home24, "SysBlueBrush", () => new HomePage(this)),
+            ("连接", SymbolRegular.PlugConnected24, "SysGreenBrush", () => new ConnectionsPage(this)),
+            ("动态与控制", SymbolRegular.History24, "SysOrangeBrush", () => new ActivityPage(this)),
+            ("设置", SymbolRegular.Settings24, "SysGrayBrush", () => new SettingsPage(this))
         };
 
         for (int i = 0; i < _defs.Count; i++)
@@ -58,13 +58,9 @@ public partial class MainWindow : FluentWindow
             int idx = i;
             var def = _defs[i];
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(new SymbolIcon
-            {
-                Symbol = def.Icon,
-                FontSize = 17,
-                Margin = new Thickness(0, 0, 10, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            });
+            var glyph = UiFactory.AppleGlyph(def.Icon, def.ColorKey, 24, 6);
+            glyph.Margin = new Thickness(0, 0, 11, 0);
+            row.Children.Add(glyph);
             row.Children.Add(new TextBlock { Text = def.Title, VerticalAlignment = VerticalAlignment.Center });
 
             var btn = new RadioButton
@@ -136,7 +132,15 @@ public partial class MainWindow : FluentWindow
 
         var page = _pages[index] ??= _defs[index].Factory();
         PageHost.Content = page;
-        PageHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(160)));
+        PageHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0.15, 1, TimeSpan.FromMilliseconds(200))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        PageSlide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(220))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
 
         if (page is ILinkDeskPage lp)
             _ = lp.ActivateAsync();
