@@ -105,6 +105,7 @@ public partial class MainWindow : FluentWindow
 
         Loaded += async (_, _) =>
         {
+            LiquidGlassHost.AttachBackdrop(BackdropLayer);
             ApplyLiquidChrome();
             Navigate(0);
             _healthTimer.Start();
@@ -237,18 +238,24 @@ public partial class MainWindow : FluentWindow
             bool isLiquid = ThemeService.CurrentGlassMode == "liquid";
             ThemeService.ApplyWindowMaterial(this, ThemeService.IsDark, ThemeService.CurrentGlassMode);
 
-            // 克制冰蓝/银青环境微光（提供折射景深，摒弃浮夸紫光光球）
+            // 极净大尺度丝绸极光环境光斑（彻底移除多余圆点，凸显纯净液态玻璃折射）
             var orbA = ThemeService.IsDark
-                ? System.Windows.Media.Color.FromArgb(140, 32, 96, 178)
-                : System.Windows.Media.Color.FromArgb(120, 125, 185, 255);
+                ? System.Windows.Media.Color.FromArgb(150, 32, 108, 215)
+                : System.Windows.Media.Color.FromArgb(125, 118, 184, 255);
             var orbB = ThemeService.IsDark
-                ? System.Windows.Media.Color.FromArgb(110, 56, 130, 165)
-                : System.Windows.Media.Color.FromArgb(100, 160, 215, 240);
+                ? System.Windows.Media.Color.FromArgb(120, 38, 152, 188)
+                : System.Windows.Media.Color.FromArgb(115, 138, 218, 240);
+            var orbC = ThemeService.IsDark
+                ? System.Windows.Media.Color.FromArgb(95, 88, 110, 224)
+                : System.Windows.Media.Color.FromArgb(95, 182, 202, 255);
 
             AmbientOrbA.Fill = new System.Windows.Media.RadialGradientBrush(orbA, System.Windows.Media.Colors.Transparent);
             AmbientOrbB.Fill = new System.Windows.Media.RadialGradientBrush(orbB, System.Windows.Media.Colors.Transparent);
+            AmbientOrbC.Fill = new System.Windows.Media.RadialGradientBrush(orbC, System.Windows.Media.Colors.Transparent);
             AmbientOrbA.Visibility = ThemeService.IsGlassEnabled ? Visibility.Visible : Visibility.Collapsed;
             AmbientOrbB.Visibility = ThemeService.IsGlassEnabled ? Visibility.Visible : Visibility.Collapsed;
+            AmbientOrbC.Visibility = isLiquid ? Visibility.Visible : Visibility.Collapsed;
+            BackdropMesh.Visibility = Visibility.Collapsed;
 
             BlurredBackground.WPF.BlurredBackground.SetBlurRadius(SidebarBorder, isLiquid ? 26 : 16);
             BlurredBackground.WPF.BlurredBackground.SetMerging(SidebarBorder, 0.55);

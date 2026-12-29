@@ -196,14 +196,14 @@ public static class ThemeService
             return Brush(dark ? (strong ? "#48484A" : "#3A3A3D") : (strong ? "#D1D1D6" : "#E5E5EA"));
 
         Color topLeft = dark
-            ? Color.FromArgb(strong ? (byte)115 : (byte)78, 255, 255, 255)
-            : Color.FromArgb(strong ? (byte)245 : (byte)220, 255, 255, 255);
+            ? Color.FromArgb(strong ? (byte)68 : (byte)46, 255, 255, 255)
+            : Color.FromArgb(strong ? (byte)215 : (byte)185, 255, 255, 255);
         Color mid = dark
-            ? Color.FromArgb(strong ? (byte)42 : (byte)26, 190, 220, 255)
-            : Color.FromArgb(strong ? (byte)75 : (byte)42, 160, 195, 235);
+            ? Color.FromArgb(strong ? (byte)22 : (byte)14, 210, 230, 255)
+            : Color.FromArgb(strong ? (byte)55 : (byte)28, 160, 195, 235);
         Color bottomRight = dark
-            ? Color.FromArgb(strong ? (byte)78 : (byte)52, 255, 255, 255)
-            : Color.FromArgb(strong ? (byte)135 : (byte)96, 180, 192, 210);
+            ? Color.FromArgb(strong ? (byte)42 : (byte)26, 255, 255, 255)
+            : Color.FromArgb(strong ? (byte)110 : (byte)76, 180, 192, 210);
 
         var grad = new LinearGradientBrush(
             new GradientStopCollection

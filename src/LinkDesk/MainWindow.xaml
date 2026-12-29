@@ -14,23 +14,31 @@
                  WindowBackdropType="None"
                  Icon="moon.ico">
     <Grid x:Name="RootLayer" ClipToBounds="True">
-        <!-- 底层极柔和折射环境层（供液态玻璃产生真实景深与光泽） -->
+        <!-- 底层液态折射纹理与环境光层（供 HLSL 液态玻璃产生真实边缘折射与微色散） -->
         <Grid x:Name="BackdropLayer" IsHitTestVisible="False" ClipToBounds="True">
             <Rectangle Fill="{DynamicResource CanvasBrush}" />
             <Ellipse x:Name="AmbientOrbA"
-                     Width="680"
-                     Height="680"
+                     Width="760"
+                     Height="760"
                      HorizontalAlignment="Left"
                      VerticalAlignment="Top"
-                     Margin="-220,-240,0,0"
-                     Opacity="0.22" />
+                     Margin="-180,-200,0,0"
+                     Opacity="0.42" />
             <Ellipse x:Name="AmbientOrbB"
-                     Width="620"
-                     Height="620"
+                     Width="680"
+                     Height="680"
                      HorizontalAlignment="Right"
                      VerticalAlignment="Bottom"
-                     Margin="0,0,-200,-220"
-                     Opacity="0.18" />
+                     Margin="0,0,-160,-180"
+                     Opacity="0.36" />
+            <Ellipse x:Name="AmbientOrbC"
+                     Width="460"
+                     Height="460"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     Margin="180,-120,0,0"
+                     Opacity="0.28" />
+            <Rectangle x:Name="BackdropMesh" Opacity="0.06" />
         </Grid>
 
         <!-- 主布局 -->
@@ -102,7 +110,7 @@
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock x:Name="VersionLabel"
-                                           Text="v2.3.1"
+                                           Text="v2.4.0"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMutedBrush}" />
                             </StackPanel>

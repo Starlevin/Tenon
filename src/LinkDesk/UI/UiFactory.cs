@@ -114,30 +114,48 @@ public static class UiFactory
 
     public static Border Card(UIElement child, Thickness? padding = null, Thickness? margin = null, bool subtle = false, bool shadow = true)
     {
+        var pad = padding ?? new Thickness(20);
         bool glass = ThemeService.CurrentGlassMode == "liquid" && !subtle;
-        UIElement content = child;
-        if (glass)
+        UIElement? refractiveLayer = glass ? LiquidGlassHost.CreateRefractiveSurface(14) : null;
+
+        if (refractiveLayer != null)
         {
-            // 极其克制的液态玻璃顶部镜面微光弧（不影响点击和文本清晰度）
-            var hostGrid = new Grid();
-            var sheen = new Border
+            // GPU 真液态玻璃：底层实时采样折射色散着色器 + 上层清晰锐利内容
+            var outer = new Grid { Margin = margin ?? new Thickness(0) };
+            outer.Children.Add(refractiveLayer);
+
+            var contentPad = new Border
             {
+                Child = child,
+                Padding = pad,
                 CornerRadius = new CornerRadius(14),
-                IsHitTestVisible = false,
-                Margin = new Thickness(-(padding?.Left ?? 20), -(padding?.Top ?? 20), -(padding?.Right ?? 20), -(padding?.Bottom ?? 20))
+                Background = Brushes.Transparent
             };
-            sheen.SetResourceReference(Border.BackgroundProperty, "LiquidSheenBrush");
-            hostGrid.Children.Add(sheen);
-            hostGrid.Children.Add(child);
-            content = hostGrid;
+            outer.Children.Add(contentPad);
+
+            var wrapper = new Border
+            {
+                Child = outer,
+                CornerRadius = new CornerRadius(14),
+                BorderThickness = new Thickness(1),
+                Background = Brushes.Transparent,
+                Margin = margin ?? new Thickness(0),
+                SnapsToDevicePixels = true
+            };
+            // 柔和细腻的 WPF 原生矢量菲涅尔描边（告别锐利金属硬框）
+            wrapper.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSubtle");
+            outer.Margin = new Thickness(0);
+            if (shadow)
+                wrapper.Effect = SoftCardShadow();
+            return wrapper;
         }
 
         var border = new Border
         {
-            Child = content,
+            Child = child,
             CornerRadius = new CornerRadius(14),
-            BorderThickness = new Thickness(glass ? 1.05 : 1),
-            Padding = padding ?? new Thickness(20),
+            BorderThickness = new Thickness(1),
+            Padding = pad,
             Margin = margin ?? new Thickness(0),
             SnapsToDevicePixels = true,
             ClipToBounds = true
