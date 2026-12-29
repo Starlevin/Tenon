@@ -97,6 +97,11 @@ public sealed class ConnectionsPage : UserControl, ILinkDeskPage
             _ = _host.RefreshAllAsync();
         };
         rBtns.Children.Add(btnSetUrl);
+
+        var btnShareMedia = UiFactory.ActionBtn("生成媒体直链", SymbolRegular.Share24);
+        btnShareMedia.Margin = new Thickness(8, 0, 0, 0);
+        btnShareMedia.Click += (_, _) => _host.PromptShareLocalMedia();
+        rBtns.Children.Add(btnShareMedia);
         _root.Children.Add(rBtns);
 
         // 2. AI 客户端列表（Grouped Inset List + 右箭头）

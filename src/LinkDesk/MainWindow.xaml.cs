@@ -117,6 +117,27 @@ public partial class MainWindow : FluentWindow
             }
         };
 
+        // Ctrl+K 全局快捷命令面板 & 拖放媒体文件即生成限时播放直链
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.K &&
+                (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != 0)
+            {
+                e.Handled = true;
+                OpenCommandPalette();
+            }
+        };
+        DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        Drop += async (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+                await ShareAndCopyFileAsync(files[0]);
+        };
+
         Closed += (_, _) =>
         {
             ThemeService.ThemeChanged -= OnThemeChanged;
@@ -148,7 +169,52 @@ public partial class MainWindow : FluentWindow
             _ = lp.ActivateAsync();
     }
 
-    private void RenderCurrentPage()
+    public void OpenCommandPalette()
+    {
+        new CommandPaletteWindow(this).ShowDialog();
+    }
+
+    public void ToggleGlobalEnabled()
+    {
+        AppConfigStore.Current.GlobalEnabled = !AppConfigStore.Current.GlobalEnabled;
+        AppConfigStore.Save();
+        try { PairStore.SetDesktopEnabled(AppConfigStore.Current.GlobalEnabled); } catch { }
+        ShowToast(AppConfigStore.Current.GlobalEnabled ? "已恢复 AI 连接" : "已暂停全部 AI 连接",
+            isWarning: !AppConfigStore.Current.GlobalEnabled);
+        RenderCurrentPage();
+    }
+
+    public Task CheckUpdateSilentlyPublicAsync() => CheckUpdateSilentlyAsync(forceNotify: true);
+
+    public void PromptShareLocalMedia()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "选择要生成限时播放直链的图片 / 视频 / 音频",
+            Filter = "媒体文件|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.mp4;*.mkv;*.mov;*.avi;*.webm;*.mp3;*.wav;*.m4a;*.flac|所有文件|*.*"
+        };
+        if (dlg.ShowDialog(this) == true)
+            _ = ShareAndCopyFileAsync(dlg.FileName);
+    }
+
+    public async Task ShareAndCopyFileAsync(string path)
+    {
+        try
+        {
+            var res = await MediaShareClient.ShareFileAsync(path, 15);
+            try { Clipboard.SetText(res.Url); } catch { }
+            ShowToast($"已复制 15 分钟播放直链：{res.Name}");
+            AppDialogs.ShowSecret(this, "限时媒体直链已生成",
+                $"文件：{res.Name}（{res.SizeMb} MB，{res.TtlMinutes} 分钟后自动失效，支持浏览器直接播放与拖动进度条）：",
+                res.Url);
+        }
+        catch (Exception ex)
+        {
+            ShowToast("生成直链失败：" + ex.Message, isError: true);
+        }
+    }
+
+    public void RenderCurrentPage()
     {
         if (_currentIndex >= 0 && _currentIndex < _pages.Count && _pages[_currentIndex] is ILinkDeskPage lp)
             lp.Render();

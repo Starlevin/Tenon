@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$Version = '2.4.0',
+    [string]$Version = '3.0.0',
     [switch]$FrameworkDependent
 )
 
@@ -38,6 +38,10 @@ Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $stageDir -For
 if (Test-Path -LiteralPath (Join-Path $root 'web\index.html')) {
     New-Item -ItemType Directory -Force -Path (Join-Path $stageDir 'web') | Out-Null
     Copy-Item -LiteralPath (Join-Path $root 'web\index.html') -Destination (Join-Path $stageDir 'web\index.html') -Force
+}
+if (Test-Path -LiteralPath (Join-Path $root 'gateway\tenon_gateway.py')) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $stageDir 'gateway') | Out-Null
+    Copy-Item -Path (Join-Path $root 'gateway\*') -Destination (Join-Path $stageDir 'gateway') -Recurse -Force
 }
 
 Write-Host "[Tenon] Packing ZIP..." -ForegroundColor Cyan

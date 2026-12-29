@@ -12,6 +12,7 @@
                  ExtendsContentIntoTitleBar="True"
                  WindowCornerPreference="Round"
                  WindowBackdropType="None"
+                 AllowDrop="True"
                  Icon="moon.ico">
     <Grid x:Name="RootLayer" ClipToBounds="True">
         <!-- 底层液态折射纹理与环境光层（供 HLSL 液态玻璃产生真实边缘折射与微色散） -->
@@ -110,7 +111,7 @@
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock x:Name="VersionLabel"
-                                           Text="v2.4.0"
+                                           Text="v3.0.0"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource TextMutedBrush}" />
                             </StackPanel>

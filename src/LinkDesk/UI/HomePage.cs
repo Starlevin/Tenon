@@ -47,19 +47,19 @@ public sealed class HomePage : UserControl, ILinkDeskPage
             .ToList();
         int connectedCount = catalog.Count(c => c.Connected);
 
-        var btnRefresh = UiFactory.ActionBtn("刷新", SymbolRegular.ArrowClockwise24);
-        btnRefresh.Click += async (_, _) =>
-        {
-            await _host.RefreshAllAsync();
-            _host.ShowToast("状态已刷新");
-        };
+        var btnCmd = UiFactory.ActionBtn("⌘K", SymbolRegular.Search24);
+        btnCmd.ToolTip = "打开快捷指令面板 (Ctrl+K)";
+        btnCmd.Click += (_, _) => _host.OpenCommandPalette();
+        var btnShare = UiFactory.ActionBtn("分享媒体", SymbolRegular.Share24);
+        btnShare.ToolTip = "选择或直接拖放图片/视频到窗口生成 15 分钟直链";
+        btnShare.Click += (_, _) => _host.PromptShareLocalMedia();
         var btnAdd = UiFactory.ActionBtn("添加连接", SymbolRegular.Add24, ControlAppearance.Primary);
         btnAdd.Click += (_, _) => _host.Navigate(1);
 
         _root.Children.Add(UiFactory.PageHeader(
             "主页",
-            $"{Environment.MachineName} · 已接入 {connectedCount} 个 AI 客户端",
-            btnRefresh, btnAdd));
+            $"{Environment.MachineName} · 已接入 {connectedCount} 个 AI · 拖放图片/视频可秒生直链",
+            btnCmd, btnShare, btnAdd));
 
         // 1. Apple 系统设置风顶部主状态卡
         var hero = new Grid();
