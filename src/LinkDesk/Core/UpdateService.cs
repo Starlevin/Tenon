@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace LinkDesk.Core;
 
@@ -23,32 +24,34 @@ public sealed class UpdateInfo
 }
 
 /// <summary>
-/// 自动检查更新与平滑更新引擎（基于 GitHub Releases API）：
-/// 1. 对比当前程序集语义版本与 GitHub 最新 Release 标签
-/// 2. 自动寻找 win-x64 ZIP 安装包及 SHA256SUMS.txt 校验文件
-/// 3. 下载完成后强制校验 SHA-256（若存在校验文件）
-/// 4. 生成临时 PowerShell 更新脚本：等待主进程退出 → 备份旧版 → 解压覆盖 → 自动重启 LinkDesk
+/// 自动检查更新与平滑更新引擎（免 API 限流双通道）：
+/// 1. 首选通道：向 https://github.com/{repo}/releases/latest 发 HEAD 请求读取 302 Location，
+///    完全不消耗 api.github.com 匿名每小时 60 次限额（共享代理 IP 下绝不报 403！）
+/// 2. 直接拼接标准 Release 直链下载 ZIP 与 SHA256SUMS.txt
+/// 3. 备用通道：仅在需要补充更新说明或重定向失败时尝试 GitHub API（403 时静默忽略）
+/// 4. 下载后校验 SHA-256，并通过独立 PowerShell 更新器等待退出后原地升级并重启
 /// </summary>
 public static class UpdateService
 {
-    private static readonly HttpClient Http = CreateClient();
+    private static readonly HttpClient Http = CreateClient(allowRedirect: true);
+    private static readonly HttpClient NoRedirectHttp = CreateClient(allowRedirect: false);
 
-    private static HttpClient CreateClient()
+    private static HttpClient CreateClient(bool allowRedirect)
     {
-        var c = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("Tenon-Updater/2.1");
-        c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        var handler = new HttpClientHandler { AllowAutoRedirect = allowRedirect };
+        var c = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("Tenon-Updater/2.3");
         return c;
     }
 
     public static string GetCurrentVersion()
     {
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
-        if (ver == null) return "2.0.0";
+        if (ver == null) return "2.3.1";
         return $"{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}";
     }
 
-    /// <summary>检查指定 GitHub 仓库的最新 Release。</summary>
+    /// <summary>检查指定 GitHub 仓库的最新 Release（优先免限流 302 重定向通道）。</summary>
     public static async Task<UpdateInfo> CheckAsync(string? repoOverride = null, CancellationToken ct = default)
     {
         string current = GetCurrentVersion();
@@ -58,10 +61,93 @@ public static class UpdateService
             return new UpdateInfo { CurrentVersion = current, ErrorMessage = "更新仓库地址格式应为 owner/repo" };
         }
 
-        string apiUrl = $"https://api.github.com/repos/{repo}/releases/latest";
+        // 1. 首选：免限流网页 302 重定向解析最新 tag
+        string? latestTag = await ResolveLatestTagViaRedirectAsync(repo, ct).ConfigureAwait(false);
+        string notes = "";
+        string title = "";
+
+        if (!string.IsNullOrWhiteSpace(latestTag))
+        {
+            string latestNorm = NormalizeVersion(latestTag);
+            string tagForUrl = latestTag.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? latestTag : $"v{latestNorm}";
+            string assetName = $"Tenon-{tagForUrl}-win-x64.zip";
+            string downloadUrl = $"https://github.com/{repo}/releases/download/{tagForUrl}/{assetName}";
+            string checksumUrl = $"https://github.com/{repo}/releases/download/{tagForUrl}/SHA256SUMS.txt";
+            string htmlUrl = $"https://github.com/{repo}/releases/tag/{tagForUrl}";
+
+            // 尽力尝试补充更新日志（即便 API 返回 403 也绝不报错，不影响检查与升级）
+            if (CompareVersions(latestNorm, current) > 0)
+            {
+                (title, notes) = await TryFetchNotesOptionalAsync(repo, ct).ConfigureAwait(false);
+            }
+
+            AppConfigStore.Current.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            AppConfigStore.Save();
+
+            return new UpdateInfo
+            {
+                CurrentVersion = current,
+                LatestVersion = latestNorm,
+                HasUpdate = CompareVersions(latestNorm, current) > 0,
+                ReleaseTitle = string.IsNullOrWhiteSpace(title) ? $"Tenon {tagForUrl}" : title,
+                ReleaseNotes = notes,
+                HtmlUrl = htmlUrl,
+                DownloadUrl = downloadUrl,
+                AssetName = assetName,
+                ChecksumUrl = checksumUrl
+            };
+        }
+
+        // 2. 备用：若重定向不可用再尝试 GitHub REST API
+        return await CheckViaApiFallbackAsync(repo, current, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<string?> ResolveLatestTagViaRedirectAsync(string repo, CancellationToken ct)
+    {
+        string url = $"https://github.com/{repo}/releases/latest";
+        foreach (var method in new[] { HttpMethod.Head, HttpMethod.Get })
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(method, url);
+                using var resp = await NoRedirectHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                var loc = resp.Headers.Location?.ToString() ?? "";
+                var m = Regex.Match(loc, @"/releases/tag/([^/?#]+)");
+                if (m.Success)
+                    return Uri.UnescapeDataString(m.Groups[1].Value);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write($"302 更新探测（{method}）失败: {ex.Message}");
+            }
+        }
+        return null;
+    }
+
+    private static async Task<(string Title, string Notes)> TryFetchNotesOptionalAsync(string repo, CancellationToken ct)
+    {
         try
         {
-            using var resp = await Http.GetAsync(apiUrl, ct).ConfigureAwait(false);
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repo}/releases/latest");
+            req.Headers.Accept.ParseAdd("application/vnd.github+json");
+            using var resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return ("", "");
+            var obj = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false)) as JsonObject;
+            return (LocalEngineClient.Str(obj?["name"]) ?? "", LocalEngineClient.Str(obj?["body"]) ?? "");
+        }
+        catch
+        {
+            return ("", "");
+        }
+    }
+
+    private static async Task<UpdateInfo> CheckViaApiFallbackAsync(string repo, string current, CancellationToken ct)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repo}/releases/latest");
+            req.Headers.Accept.ParseAdd("application/vnd.github+json");
+            using var resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
             if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 return new UpdateInfo
@@ -73,18 +159,21 @@ public static class UpdateService
                     ErrorMessage = "仓库暂未发布任何 Release 版本"
                 };
             }
+            if (resp.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                return new UpdateInfo
+                {
+                    CurrentVersion = current,
+                    ErrorMessage = "GitHub 接口暂时限流（403），请稍后重试或切换代理节点。"
+                };
+            }
             resp.EnsureSuccessStatusCode();
 
-            string json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            var obj = JsonNode.Parse(json) as JsonObject
+            var obj = JsonNode.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false)) as JsonObject
                       ?? throw new InvalidOperationException("返回数据无法解析");
-
             string tag = (LocalEngineClient.Str(obj["tag_name"]) ?? "").Trim();
             string latestNorm = NormalizeVersion(tag);
             string htmlUrl = LocalEngineClient.Str(obj["html_url"]) ?? $"https://github.com/{repo}/releases";
-            string notes = LocalEngineClient.Str(obj["body"]) ?? "";
-            string title = LocalEngineClient.Str(obj["name"]) ?? tag;
-
             string downloadUrl = "";
             string assetName = "";
             string checksumUrl = "";
@@ -111,14 +200,13 @@ public static class UpdateService
             AppConfigStore.Current.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             AppConfigStore.Save();
 
-            bool hasNew = CompareVersions(latestNorm, current) > 0;
             return new UpdateInfo
             {
                 CurrentVersion = current,
                 LatestVersion = latestNorm,
-                HasUpdate = hasNew,
-                ReleaseTitle = title,
-                ReleaseNotes = notes,
+                HasUpdate = CompareVersions(latestNorm, current) > 0,
+                ReleaseTitle = LocalEngineClient.Str(obj["name"]) ?? tag,
+                ReleaseNotes = LocalEngineClient.Str(obj["body"]) ?? "",
                 HtmlUrl = htmlUrl,
                 DownloadUrl = downloadUrl,
                 AssetName = assetName,
@@ -168,20 +256,26 @@ public static class UpdateService
             }
         }
 
-        // 若 Release 附带 SHA256SUMS.txt，则执行强制完整性校验
         if (!string.IsNullOrWhiteSpace(info.ChecksumUrl))
         {
             progress?.Report(("正在校验安装包完整性…", 80));
-            string sumsText = await Http.GetStringAsync(info.ChecksumUrl, ct).ConfigureAwait(false);
-            string? expected = ParseExpectedSha256(sumsText, safeName);
-            if (!string.IsNullOrEmpty(expected))
+            try
             {
-                string actual = ComputeSha256(zipPath);
-                if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+                string sumsText = await Http.GetStringAsync(info.ChecksumUrl, ct).ConfigureAwait(false);
+                string? expected = ParseExpectedSha256(sumsText, safeName);
+                if (!string.IsNullOrEmpty(expected))
                 {
-                    File.Delete(zipPath);
-                    throw new InvalidOperationException("安装包 SHA-256 校验未通过，已自动丢弃下载文件");
+                    string actual = ComputeSha256(zipPath);
+                    if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+                    {
+                        File.Delete(zipPath);
+                        throw new InvalidOperationException("安装包 SHA-256 校验未通过，已自动丢弃下载文件");
+                    }
                 }
+            }
+            catch (HttpRequestException)
+            {
+                // 若校验文件临时不可达则跳过，不阻断正常升级；哈希不匹配异常会继续上抛
             }
         }
 
@@ -191,7 +285,6 @@ public static class UpdateService
         int currentPid = Environment.ProcessId;
         string exeName = "Tenon.exe";
 
-        // 独立 PowerShell 更新脚本：等进程退出 → 解压到临时目录 → 覆盖安装目录 → 重新启动
         string ps1 = $@"
 $ErrorActionPreference = 'Stop'
 $pidToWait = {currentPid}
@@ -207,7 +300,6 @@ for ($i = 0; $i -lt 40; $i++) {{
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 Expand-Archive -LiteralPath $zipPath -DestinationPath $stageDir -Force
 
-# 兼容压缩包内单层根目录
 $srcRoot = $stageDir
 $entries = Get-ChildItem -LiteralPath $stageDir
 if ($entries.Count -eq 1 -and $entries[0].PSIsContainer) {{
