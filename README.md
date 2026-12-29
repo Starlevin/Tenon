@@ -25,7 +25,7 @@
 ### 方式二：从源码构建
 需要 `.NET 9 SDK`（Windows）：
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 2.2.0
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 2.2.1
 ```
 产物位于 `dist/`，包含便携文件夹、ZIP 压缩包与 `SHA256SUMS.txt`（可直接上传至 GitHub Release 触发客户端自动更新）。
 

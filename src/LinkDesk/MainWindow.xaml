@@ -68,8 +68,8 @@
                         </Grid.ColumnDefinitions>
                         <Ellipse x:Name="StatusDot"
                                  Grid.Column="0"
-                                 Width="8"
-                                 Height="8"
+                                 Width="6.5"
+                                 Height="6.5"
                                  Margin="0,0,8,0"
                                  VerticalAlignment="Center"
                                  Fill="{DynamicResource TextMutedBrush}" />
@@ -80,7 +80,7 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
                             <TextBlock x:Name="VersionLabel"
-                                       Text="v2.2.0"
+                                       Text="v2.2.1"
                                        FontSize="10.5"
                                        Foreground="{DynamicResource TextMutedBrush}" />
                         </StackPanel>
@@ -138,7 +138,7 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
                         <ui:Button Content="立即更新"
                                    Appearance="Primary"
-                                   CornerRadius="999"
+                                   CornerRadius="8"
                                    Padding="13,5"
                                    FontSize="12"
                                    Click="OnUpdateNowClick" />
@@ -166,7 +166,7 @@
                         VerticalAlignment="Bottom"
                         Margin="0,0,18,18"
                         Padding="14,9"
-                        CornerRadius="999"
+                        CornerRadius="10"
                         BorderThickness="1"
                         Visibility="Collapsed"
                         Background="{DynamicResource SurfaceBrush}"
@@ -174,8 +174,8 @@
                         IsHitTestVisible="False">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="ToastDot"
-                                 Width="7"
-                                 Height="7"
+                                 Width="6"
+                                 Height="6"
                                  Margin="0,0,8,0"
                                  VerticalAlignment="Center"
                                  Fill="{DynamicResource OkBrush}" />

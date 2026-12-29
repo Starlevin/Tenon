@@ -212,17 +212,9 @@ public static class UiFactory
         return track;
     }
 
+    /// <summary>苹果克制风格状态标签（去除厚重胶囊圆圈，改为细腻微圆角与清晰语义字色）。</summary>
     public static Border StatusBadge(string text, string bgKey, string fgKey)
     {
-        var dot = new Ellipse
-        {
-            Width = 6,
-            Height = 6,
-            Margin = new Thickness(0, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        dot.SetResourceReference(Shape.FillProperty, fgKey);
-
         var lbl = new TextBlock
         {
             Text = text,
@@ -232,15 +224,11 @@ public static class UiFactory
         };
         lbl.SetResourceReference(TextBlock.ForegroundProperty, fgKey);
 
-        var sp = new StackPanel { Orientation = Orientation.Horizontal };
-        sp.Children.Add(dot);
-        sp.Children.Add(lbl);
-
         var pill = new Border
         {
-            Child = sp,
-            CornerRadius = new CornerRadius(999),
-            Padding = new Thickness(9, 4, 10, 4),
+            Child = lbl,
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(8, 3, 8, 3),
             VerticalAlignment = VerticalAlignment.Center
         };
         pill.SetResourceReference(Border.BackgroundProperty, bgKey);
@@ -322,8 +310,8 @@ public static class UiFactory
         {
             Content = sp,
             Appearance = appearance,
-            Padding = padding ?? new Thickness(14, 7, 14, 7),
-            CornerRadius = new CornerRadius(999),
+            Padding = padding ?? new Thickness(13, 6.5, 13, 6.5),
+            CornerRadius = new CornerRadius(8),
             Cursor = System.Windows.Input.Cursors.Hand
         };
         if (appearance == ControlAppearance.Transparent)

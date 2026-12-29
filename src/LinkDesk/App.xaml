@@ -52,6 +52,87 @@
                 <Setter Property="FontFamily" Value="SF Pro Text, Segoe UI Variable Text, Microsoft YaHei UI" />
             </Style>
 
+            <!-- macOS 原生风格 ToggleSwitch（彻底替代 WPF-UI 默认的黑圆圈滑块） -->
+            <Style TargetType="{x:Type ui:ToggleSwitch}">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                <Setter Property="FontFamily" Value="SF Pro Text, Segoe UI Variable Text, Microsoft YaHei UI" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type ui:ToggleSwitch}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="42" Height="24" VerticalAlignment="Center">
+                                    <Border x:Name="Track"
+                                            Width="42"
+                                            Height="24"
+                                            CornerRadius="12"
+                                            Background="{DynamicResource SegmentTrackBrush}"
+                                            BorderBrush="{DynamicResource BorderBrushStrong}"
+                                            BorderThickness="0.5" />
+                                    <Border x:Name="Thumb"
+                                            Width="20"
+                                            Height="20"
+                                            CornerRadius="10"
+                                            Background="#FFFFFF"
+                                            HorizontalAlignment="Left"
+                                            Margin="2,0,0,0">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="#30000000" BlurRadius="4" ShadowDepth="1" Direction="270" Opacity="0.9" />
+                                        </Border.Effect>
+                                        <Border.RenderTransform>
+                                            <TranslateTransform x:Name="ThumbX" X="0" />
+                                        </Border.RenderTransform>
+                                    </Border>
+                                </Grid>
+                                <ContentPresenter x:Name="LabelHost"
+                                                  Content="{TemplateBinding OffContent}"
+                                                  Margin="9,0,0,0"
+                                                  VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Track" Property="Background" Value="#34C759" />
+                                    <Setter TargetName="Track" Property="BorderBrush" Value="#2DB44F" />
+                                    <Setter TargetName="LabelHost" Property="Content" Value="{Binding OnContent, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="ThumbX"
+                                                                 Storyboard.TargetProperty="X"
+                                                                 To="18"
+                                                                 Duration="0:0:0.16">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <CubicEase EasingMode="EaseOut" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                    <Trigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="ThumbX"
+                                                                 Storyboard.TargetProperty="X"
+                                                                 To="0"
+                                                                 Duration="0:0:0.16">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <CubicEase EasingMode="EaseOut" />
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.ExitActions>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.5" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- macOS System Settings 侧栏导航项 -->
             <Style x:Key="SidebarNavStyle" TargetType="RadioButton">
                 <Setter Property="GroupName" Value="PrimaryNav" />
