@@ -23,6 +23,7 @@
             <SolidColorBrush x:Key="BorderBrushSubtle" Color="#E5E5EA" />
             <SolidColorBrush x:Key="BorderBrushStrong" Color="#D1D1D6" />
             <SolidColorBrush x:Key="HairlineBrush" Color="#E8E8ED" />
+            <SolidColorBrush x:Key="LiquidSheenBrush" Color="Transparent" />
             <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1D1D1F" />
             <SolidColorBrush x:Key="TextSecondaryBrush" Color="#6E6E73" />

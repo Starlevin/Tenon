@@ -13,6 +13,9 @@ public sealed class AppConfig
     /// <summary>主题模式：light（默认温暖浅色）或 dark（静谧深色）。</summary>
     [JsonPropertyName("theme_mode")] public string ThemeMode { get; set; } = "light";
 
+    /// <summary>材质模式：liquid（液态玻璃 Acrylic + 折射边）/ mica（云母）/ solid（纯净实色）。</summary>
+    [JsonPropertyName("glass_mode")] public string GlassMode { get; set; } = "liquid";
+
     /// <summary>界面语言：zh 或 en。</summary>
     [JsonPropertyName("language")] public string Language { get; set; } = "zh";
 

@@ -7,184 +7,207 @@
                  Height="740"
                  MinWidth="920"
                  MinHeight="620"
-                 Background="{DynamicResource CanvasBrush}"
+                 Background="Transparent"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
                  WindowCornerPreference="Round"
                  WindowBackdropType="None"
                  Icon="moon.ico">
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="228" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+    <Grid x:Name="RootLayer" ClipToBounds="True">
+        <!-- 底层极柔和折射环境层（供液态玻璃产生真实景深与光泽） -->
+        <Grid x:Name="BackdropLayer" IsHitTestVisible="False" ClipToBounds="True">
+            <Rectangle Fill="{DynamicResource CanvasBrush}" />
+            <Ellipse x:Name="AmbientOrbA"
+                     Width="680"
+                     Height="680"
+                     HorizontalAlignment="Left"
+                     VerticalAlignment="Top"
+                     Margin="-220,-240,0,0"
+                     Opacity="0.22" />
+            <Ellipse x:Name="AmbientOrbB"
+                     Width="620"
+                     Height="620"
+                     HorizontalAlignment="Right"
+                     VerticalAlignment="Bottom"
+                     Margin="0,0,-200,-220"
+                     Opacity="0.18" />
+        </Grid>
 
-        <!-- macOS 风格柔和雾面侧栏 -->
-        <Border Grid.Column="0"
-                Background="{DynamicResource SidebarBrush}"
-                BorderBrush="{DynamicResource BorderBrushSubtle}"
-                BorderThickness="0,0,1,0">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+        <!-- 主布局 -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="228" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-                <!-- 品牌头 -->
-                <StackPanel Grid.Row="0" Margin="18,22,16,20" Orientation="Horizontal">
-                    <Image Source="pack://application:,,,/logo.png"
-                           Width="36"
-                           Height="36"
-                           Margin="0,0,11,0"
-                           RenderOptions.BitmapScalingMode="HighQuality" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Tenon"
-                                   FontSize="16.5"
-                                   FontWeight="Bold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="榫 · AI 连接中心"
-                                   FontSize="11.5"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" />
-                    </StackPanel>
-                </StackPanel>
-
-                <!-- 4 项 macOS 彩色小方格导航 -->
-                <StackPanel x:Name="NavPanel" Grid.Row="1" />
-
-                <!-- 底部极简状态胶囊与日夜切换 -->
-                <Border Grid.Row="2"
-                        Margin="12,8,12,14"
-                        Padding="12,9"
-                        CornerRadius="12"
-                        Background="{DynamicResource SurfaceBrush}"
-                        BorderBrush="{DynamicResource BorderBrushSubtle}"
-                        BorderThickness="1">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Ellipse x:Name="StatusDot"
-                                 Grid.Column="0"
-                                 Width="6.5"
-                                 Height="6.5"
-                                 Margin="0,0,8,0"
-                                 VerticalAlignment="Center"
-                                 Fill="{DynamicResource TextMutedBrush}" />
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock x:Name="StatusLabel"
-                                       Text="检测中…"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock x:Name="VersionLabel"
-                                       Text="v2.2.1"
-                                       FontSize="10.5"
-                                       Foreground="{DynamicResource TextMutedBrush}" />
-                        </StackPanel>
-                        <ui:Button x:Name="ThemeToggleBtn"
-                                   Grid.Column="2"
-                                   Appearance="Transparent"
-                                   BorderThickness="0"
-                                   CornerRadius="999"
-                                   Padding="6"
-                                   ToolTip="切换浅色 / 深色"
-                                   Click="OnToggleThemeClick">
-                            <ui:SymbolIcon x:Name="ThemeToggleIcon" Symbol="WeatherMoon24" FontSize="15" />
-                        </ui:Button>
-                    </Grid>
-                </Border>
-            </Grid>
-        </Border>
-
-        <!-- 右侧内容区 -->
-        <Grid Grid.Column="1" Background="{DynamicResource CanvasBrush}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="40" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-
-            <!-- 轻标题栏 -->
-            <ui:TitleBar x:Name="WindowTitleBar"
-                         Grid.Row="0"
-                         ShowMaximize="True"
-                         ShowMinimize="True"
-                         ShowClose="True"
-                         Background="{DynamicResource TopBarBrush}" />
-
-            <!-- 自动更新轻提示条 -->
-            <Border x:Name="UpdateBanner"
-                    Grid.Row="1"
-                    Margin="32,4,32,0"
-                    Padding="16,10"
-                    CornerRadius="12"
-                    Visibility="Collapsed"
-                    Background="{DynamicResource InfoBannerBrush}"
-                    BorderBrush="{DynamicResource InfoBannerBorderBrush}"
-                    BorderThickness="1">
+            <!-- 液态玻璃侧栏（Loaded 后安全挂载 BlurredBackground.WPF 实时模糊） -->
+            <Border x:Name="SidebarBorder"
+                    Grid.Column="0"
+                    Background="{DynamicResource SidebarBrush}"
+                    BorderBrush="{DynamicResource BorderBrushSubtle}"
+                    BorderThickness="0,0,1,0">
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="UpdateBannerText"
-                               VerticalAlignment="Center"
-                               FontSize="12.5"
-                               FontWeight="Medium"
-                               Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <ui:Button Content="立即更新"
-                                   Appearance="Primary"
-                                   CornerRadius="8"
-                                   Padding="13,5"
-                                   FontSize="12"
-                                   Click="OnUpdateNowClick" />
-                        <ui:Button Content="稍后"
-                                   Appearance="Transparent"
-                                   BorderThickness="0"
-                                   Padding="10,5"
-                                   FontSize="12"
-                                   Margin="6,0,0,0"
-                                   Click="OnDismissUpdateClick" />
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 品牌头 -->
+                    <StackPanel Grid.Row="0" Margin="18,22,16,20" Orientation="Horizontal">
+                        <Image Source="pack://application:,,,/logo.png"
+                               Width="36"
+                               Height="36"
+                               Margin="0,0,11,0"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Tenon"
+                                       FontSize="16.5"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="榫 · AI 连接中心"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
                     </StackPanel>
+
+                    <!-- 4 项 macOS 彩色小方格导航 -->
+                    <StackPanel x:Name="NavPanel" Grid.Row="1" />
+
+                    <!-- 底部极简状态胶囊与日夜切换 -->
+                    <Border Grid.Row="2"
+                            Margin="12,8,12,14"
+                            Padding="12,9"
+                            CornerRadius="12"
+                            Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse x:Name="StatusDot"
+                                     Grid.Column="0"
+                                     Width="6.5"
+                                     Height="6.5"
+                                     Margin="0,0,8,0"
+                                     VerticalAlignment="Center"
+                                     Fill="{DynamicResource TextMutedBrush}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock x:Name="StatusLabel"
+                                           Text="检测中…"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock x:Name="VersionLabel"
+                                           Text="v2.3.0"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                            <ui:Button x:Name="ThemeToggleBtn"
+                                       Grid.Column="2"
+                                       Appearance="Transparent"
+                                       BorderThickness="0"
+                                       CornerRadius="8"
+                                       Padding="6"
+                                       ToolTip="切换浅色 / 深色"
+                                       Click="OnToggleThemeClick">
+                                <ui:SymbolIcon x:Name="ThemeToggleIcon" Symbol="WeatherMoon24" FontSize="15" />
+                            </ui:Button>
+                        </Grid>
+                    </Border>
                 </Grid>
             </Border>
 
-            <!-- 主页面容器（带柔和微上浮淡入） -->
-            <Grid Grid.Row="2" Margin="32,14,14,0">
-                <ContentPresenter x:Name="PageHost">
-                    <ContentPresenter.RenderTransform>
-                        <TranslateTransform x:Name="PageSlide" Y="0" />
-                    </ContentPresenter.RenderTransform>
-                </ContentPresenter>
+            <!-- 右侧内容区 -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="40" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-                <Border x:Name="ToastBar"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Bottom"
-                        Margin="0,0,18,18"
-                        Padding="14,9"
-                        CornerRadius="10"
-                        BorderThickness="1"
+                <!-- 透明轻标题栏 -->
+                <ui:TitleBar x:Name="WindowTitleBar"
+                             Grid.Row="0"
+                             ShowMaximize="True"
+                             ShowMinimize="True"
+                             ShowClose="True"
+                             Background="Transparent" />
+
+                <!-- 自动更新轻提示条 -->
+                <Border x:Name="UpdateBanner"
+                        Grid.Row="1"
+                        Margin="32,4,32,0"
+                        Padding="16,10"
+                        CornerRadius="12"
                         Visibility="Collapsed"
-                        Background="{DynamicResource SurfaceBrush}"
-                        BorderBrush="{DynamicResource BorderBrushStrong}"
-                        IsHitTestVisible="False">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="ToastDot"
-                                 Width="6"
-                                 Height="6"
-                                 Margin="0,0,8,0"
-                                 VerticalAlignment="Center"
-                                 Fill="{DynamicResource OkBrush}" />
-                        <TextBlock x:Name="ToastText"
+                        Background="{DynamicResource InfoBannerBrush}"
+                        BorderBrush="{DynamicResource InfoBannerBorderBrush}"
+                        BorderThickness="1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="UpdateBannerText"
+                                   VerticalAlignment="Center"
                                    FontSize="12.5"
                                    FontWeight="Medium"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                    </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <ui:Button Content="立即更新"
+                                       Appearance="Primary"
+                                       CornerRadius="8"
+                                       Padding="13,5"
+                                       FontSize="12"
+                                       Click="OnUpdateNowClick" />
+                            <ui:Button Content="稍后"
+                                       Appearance="Transparent"
+                                       BorderThickness="0"
+                                       Padding="10,5"
+                                       FontSize="12"
+                                       Margin="6,0,0,0"
+                                       Click="OnDismissUpdateClick" />
+                        </StackPanel>
+                    </Grid>
                 </Border>
+
+                <!-- 主页面容器（带柔和微上浮淡入） -->
+                <Grid Grid.Row="2" Margin="32,14,14,0">
+                    <ContentPresenter x:Name="PageHost">
+                        <ContentPresenter.RenderTransform>
+                            <TranslateTransform x:Name="PageSlide" Y="0" />
+                        </ContentPresenter.RenderTransform>
+                    </ContentPresenter>
+
+                    <Border x:Name="ToastBar"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,18,18"
+                            Padding="14,9"
+                            CornerRadius="10"
+                            BorderThickness="1"
+                            Visibility="Collapsed"
+                            Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrushStrong}"
+                            IsHitTestVisible="False">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="ToastDot"
+                                     Width="6"
+                                     Height="6"
+                                     Margin="0,0,8,0"
+                                     VerticalAlignment="Center"
+                                     Fill="{DynamicResource OkBrush}" />
+                            <TextBlock x:Name="ToastText"
+                                       FontSize="12.5"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>

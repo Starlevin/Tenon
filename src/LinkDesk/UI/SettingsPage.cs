@@ -79,6 +79,11 @@ public sealed class SettingsPage : UserControl, ILinkDeskPage
             ThemeService.IsDark ? "dark" : "light",
             id => { ThemeService.Apply(id, _host); Render(); });
 
+        var glassCtrl = UiFactory.SegmentedControl(
+            new[] { ("liquid", "液态玻璃"), ("mica", "云母"), ("solid", "纯净实色") },
+            ThemeService.CurrentGlassMode,
+            id => { ThemeService.SetGlassMode(id, _host); Render(); });
+
         var swAutoStart = new ToggleSwitch { IsChecked = RemoteTunnelService.IsAutoStartEnabled(), OnContent = "开启", OffContent = "关闭" };
         swAutoStart.Click += (_, _) =>
         {
@@ -100,6 +105,7 @@ public sealed class SettingsPage : UserControl, ILinkDeskPage
         _root.Children.Add(UiFactory.GroupedList(new UIElement[]
         {
             UiFactory.SettingRow("外观", "经典雾灰浅色与曜石深色，随时切换。", themeCtrl),
+            UiFactory.SettingRow("材质", "真实 Windows DWM 液态玻璃折射、云母半透或纯净实色。", glassCtrl),
             UiFactory.SettingRow("开机自动启动", "登录 Windows 后静默驻留托盘，确保 AI 随时可连。", swAutoStart),
             UiFactory.SettingRow("关闭时最小化到托盘", "防止误点关闭导致连接中断。", swTray)
         }, margin: new Thickness(0, 0, 0, 22)));

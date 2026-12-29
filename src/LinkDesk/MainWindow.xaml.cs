@@ -105,6 +105,7 @@ public partial class MainWindow : FluentWindow
 
         Loaded += async (_, _) =>
         {
+            ApplyLiquidChrome();
             Navigate(0);
             _healthTimer.Start();
             await RefreshAllAsync();
@@ -229,6 +230,36 @@ public partial class MainWindow : FluentWindow
         RenderCurrentPage();
     }
 
+    private void ApplyLiquidChrome()
+    {
+        try
+        {
+            bool isLiquid = ThemeService.CurrentGlassMode == "liquid";
+            ThemeService.ApplyWindowMaterial(this, ThemeService.IsDark, ThemeService.CurrentGlassMode);
+
+            // 克制冰蓝/银青环境微光（提供折射景深，摒弃浮夸紫光光球）
+            var orbA = ThemeService.IsDark
+                ? System.Windows.Media.Color.FromArgb(140, 32, 96, 178)
+                : System.Windows.Media.Color.FromArgb(120, 125, 185, 255);
+            var orbB = ThemeService.IsDark
+                ? System.Windows.Media.Color.FromArgb(110, 56, 130, 165)
+                : System.Windows.Media.Color.FromArgb(100, 160, 215, 240);
+
+            AmbientOrbA.Fill = new System.Windows.Media.RadialGradientBrush(orbA, System.Windows.Media.Colors.Transparent);
+            AmbientOrbB.Fill = new System.Windows.Media.RadialGradientBrush(orbB, System.Windows.Media.Colors.Transparent);
+            AmbientOrbA.Visibility = ThemeService.IsGlassEnabled ? Visibility.Visible : Visibility.Collapsed;
+            AmbientOrbB.Visibility = ThemeService.IsGlassEnabled ? Visibility.Visible : Visibility.Collapsed;
+
+            BlurredBackground.WPF.BlurredBackground.SetBlurRadius(SidebarBorder, isLiquid ? 26 : 16);
+            BlurredBackground.WPF.BlurredBackground.SetMerging(SidebarBorder, 0.55);
+            BlurredBackground.WPF.BlurredBackground.SetEnableBlur(SidebarBorder, isLiquid);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("挂载液态玻璃侧栏失败: " + ex.Message);
+        }
+    }
+
     private void OnThemeChanged(bool isDark)
     {
         Dispatcher.BeginInvoke(() =>
@@ -238,6 +269,7 @@ public partial class MainWindow : FluentWindow
                 ? Wpf.Ui.Appearance.ApplicationTheme.Dark
                 : Wpf.Ui.Appearance.ApplicationTheme.Light;
             WindowTitleBar.ButtonsForeground = (System.Windows.Media.Brush)Application.Current.Resources["TextPrimaryBrush"];
+            if (IsLoaded) ApplyLiquidChrome();
         });
     }
 

@@ -114,14 +114,33 @@ public static class UiFactory
 
     public static Border Card(UIElement child, Thickness? padding = null, Thickness? margin = null, bool subtle = false, bool shadow = true)
     {
+        bool glass = ThemeService.CurrentGlassMode == "liquid" && !subtle;
+        UIElement content = child;
+        if (glass)
+        {
+            // 极其克制的液态玻璃顶部镜面微光弧（不影响点击和文本清晰度）
+            var hostGrid = new Grid();
+            var sheen = new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                IsHitTestVisible = false,
+                Margin = new Thickness(-(padding?.Left ?? 20), -(padding?.Top ?? 20), -(padding?.Right ?? 20), -(padding?.Bottom ?? 20))
+            };
+            sheen.SetResourceReference(Border.BackgroundProperty, "LiquidSheenBrush");
+            hostGrid.Children.Add(sheen);
+            hostGrid.Children.Add(child);
+            content = hostGrid;
+        }
+
         var border = new Border
         {
-            Child = child,
+            Child = content,
             CornerRadius = new CornerRadius(14),
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(glass ? 1.05 : 1),
             Padding = padding ?? new Thickness(20),
             Margin = margin ?? new Thickness(0),
-            SnapsToDevicePixels = true
+            SnapsToDevicePixels = true,
+            ClipToBounds = true
         };
         border.SetResourceReference(Border.BackgroundProperty, subtle ? "SurfaceSubtleBrush" : "SurfaceBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSubtle");
