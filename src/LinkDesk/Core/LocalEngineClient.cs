@@ -12,6 +12,7 @@ namespace LinkDesk.Core;
 public sealed class LocalEngineClient
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(90) };
+    private static readonly HttpClient PingHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
     private int _nextId;
 
     public static string ReadEndpoint()
@@ -149,6 +150,32 @@ public sealed class LocalEngineClient
             throw new InvalidOperationException(TextFromContent(result));
 
         return result;
+    }
+
+    /// <summary>轻量 JSON-RPC ping 探测（独立短超时，避免重型 get_status 在高负载下误报离线）。</summary>
+    public async Task PingAsync(CancellationToken ct = default)
+    {
+        string endpoint = ReadEndpoint();
+        string? token = ReadToken();
+        var payload = new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = Interlocked.Increment(ref _nextId),
+            ["method"] = "ping"
+        };
+        using var req = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
+        };
+        req.Headers.Accept.Clear();
+        req.Headers.Accept.ParseAdd("application/json");
+        req.Headers.Accept.ParseAdd("text/event-stream");
+        if (!string.IsNullOrEmpty(token))
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using HttpResponseMessage resp = await PingHttp.SendAsync(req, ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"HTTP {(int)resp.StatusCode}");
     }
 
     public async Task<JsonObject> GetStatusAsync(CancellationToken ct = default)

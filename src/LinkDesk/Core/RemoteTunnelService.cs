@@ -24,6 +24,10 @@ public sealed class RemoteChannelSnapshot
 /// <summary>远程通道与服务健康探测 / 轻量修复服务。</summary>
 public static class RemoteTunnelService
 {
+    private static readonly HttpClient ProbeHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
+    private static DateTime _lastTsProbeUtc = DateTime.MinValue;
+    private static (bool Installed, bool Online, string Dns, string StateText) _cachedTs;
+
     public static async Task<RemoteChannelSnapshot> InspectAsync()
     {
         var snap = new RemoteChannelSnapshot();
@@ -64,6 +68,9 @@ public static class RemoteTunnelService
 
     private static async Task<(bool Installed, bool Online, string Dns, string StateText)> ProbeTailscaleAsync()
     {
+        if ((DateTime.UtcNow - _lastTsProbeUtc) < TimeSpan.FromSeconds(30) && _cachedTs.Installed)
+            return _cachedTs;
+
         return await Task.Run(() =>
         {
             try
@@ -81,14 +88,16 @@ public static class RemoteTunnelService
                 using var proc = Process.Start(psi);
                 if (proc == null) return (false, false, "", "未运行");
                 string outp = proc.StandardOutput.ReadToEnd();
-                proc.WaitForExit(3000);
+                proc.WaitForExit(6000);
                 if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(outp))
                     return (true, false, "", "未登录或离线");
                 var o = JsonNode.Parse(outp) as JsonObject;
                 string state = LocalEngineClient.Str(o?["BackendState"]) ?? "";
                 string dns = (LocalEngineClient.Str(o?["Self"]?["DNSName"]) ?? "").TrimEnd('.');
                 bool online = string.Equals(state, "Running", StringComparison.OrdinalIgnoreCase);
-                return (true, online, dns, online ? "永久域名在线" : state);
+                _cachedTs = (true, online, dns, online ? "永久域名在线" : state);
+                _lastTsProbeUtc = DateTime.UtcNow;
+                return _cachedTs;
             }
             catch
             {
@@ -99,31 +108,39 @@ public static class RemoteTunnelService
 
     private static async Task<bool> ProbeTcpHttpAsync(string url)
     {
-        try
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-            using var resp = await http.GetAsync(url).ConfigureAwait(false);
-            return resp.IsSuccessStatusCode;
+            try
+            {
+                using var resp = await ProbeHttp.GetAsync(url).ConfigureAwait(false);
+                if (resp.IsSuccessStatusCode) return true;
+            }
+            catch { }
+            if (attempt == 0) await Task.Delay(300).ConfigureAwait(false);
         }
-        catch { return false; }
+        return false;
     }
 
     private static async Task<bool> ProbePortListeningAsync(int port)
     {
         return await Task.Run(() =>
         {
-            try
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                using var tcp = new System.Net.Sockets.TcpClient();
-                var ar = tcp.BeginConnect("127.0.0.1", port, null, null);
-                bool ok = ar.AsyncWaitHandle.WaitOne(TimeSpan.FromMilliseconds(350));
-                if (ok && tcp.Connected)
+                try
                 {
-                    tcp.EndConnect(ar);
-                    return true;
+                    using var tcp = new System.Net.Sockets.TcpClient();
+                    var ar = tcp.BeginConnect("127.0.0.1", port, null, null);
+                    bool ok = ar.AsyncWaitHandle.WaitOne(TimeSpan.FromMilliseconds(1200));
+                    if (ok && tcp.Connected)
+                    {
+                        tcp.EndConnect(ar);
+                        return true;
+                    }
                 }
+                catch { }
+                if (attempt == 0) Thread.Sleep(250);
             }
-            catch { }
             return false;
         }).ConfigureAwait(false);
     }
@@ -268,6 +285,8 @@ public static class RemoteTunnelService
         var snap = await InspectAsync().ConfigureAwait(false);
         if (!snap.Bridge18797Online && StartLegacyBridgeIfPresent())
             actions.Add("已尝试启动 Muse 桥接服务");
-        return actions.Count > 0 ? string.Join("，", actions) : "已执行健康检查（未发现可自动拉起的托管任务）";
+        string summary = actions.Count > 0 ? string.Join("，", actions) : "已执行健康检查（未发现可自动拉起的托管任务）";
+        AppLog.Write("手动修复连接: " + summary);
+        return summary;
     }
 }

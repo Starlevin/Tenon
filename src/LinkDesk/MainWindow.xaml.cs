@@ -31,6 +31,8 @@ public partial class MainWindow : FluentWindow
     private bool _exiting;
     private bool _trayHintShown;
     private bool _refreshing;
+    private int _engineFailCount;
+    private bool? _lastReportedOnline;
     private int _currentIndex = -1;
     private UpdateInfo? _pendingUpdate;
 
@@ -91,7 +93,7 @@ public partial class MainWindow : FluentWindow
                 onExit: () => Dispatcher.BeginInvoke(ExitApp));
         }
 
-        _healthTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
+        _healthTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _healthTimer.Tick += (_, _) => _ = RefreshAllAsync();
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -226,14 +228,43 @@ public partial class MainWindow : FluentWindow
         _refreshing = true;
         try
         {
-            bool ok = false;
-            try
+            bool pingOk = false;
+            string? failReason = null;
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                await _engine.GetStatusAsync().ConfigureAwait(false);
+                try
+                {
+                    await _engine.PingAsync().ConfigureAwait(false);
+                    pingOk = true;
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    failReason = ex.Message;
+                    if (attempt == 0) await Task.Delay(600).ConfigureAwait(false);
+                }
+            }
+
+            // 防抖：瞬时卡顿或高负载换页单次超时不立即判为离线，连续 2 轮失败才展示“等待本机引擎”
+            bool ok;
+            if (pingOk)
+            {
+                if (_engineFailCount > 0 || _lastReportedOnline == false)
+                    AppLog.Write("本机引擎恢复在线");
+                _engineFailCount = 0;
                 ok = true;
             }
-            catch { }
+            else
+            {
+                _engineFailCount++;
+                ok = _lastReportedOnline == true && _engineFailCount < 2;
+                if (!ok && _lastReportedOnline != false)
+                    AppLog.Write($"本机引擎探测连续失败({_engineFailCount}次): {failReason}");
+                else if (ok)
+                    AppLog.Write($"本机引擎瞬时探测超时(已防抖忽略): {failReason}");
+            }
 
+            _lastReportedOnline = ok;
             var snap = await RemoteTunnelService.InspectAsync().ConfigureAwait(false);
             EngineOnline = ok;
             ChannelSnapshot = snap;
