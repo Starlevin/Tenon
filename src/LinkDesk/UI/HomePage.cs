@@ -82,10 +82,19 @@ public sealed class HomePage : UserControl, ILinkDeskPage
         hTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         titleRow.Children.Add(hTitle);
 
+        var policy = AccessPolicyStore.Load();
+        string livePreset = AccessPolicyStore.DerivePreset(policy);
+        bool approvalBlocking = policy.ApprovalEnabled && DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= policy.ApprovalAutoUntil;
         var badge = UiFactory.StatusBadge(
-            PresetLabel(AppConfigStore.Current.SecurityPreset),
-            "AccentSoftBrush", "AccentBrush");
+            PresetLabel(livePreset, approvalBlocking),
+            approvalBlocking ? "WarnSoftBrush" : "AccentSoftBrush",
+            approvalBlocking ? "WarnBrush" : "AccentBrush");
         badge.Margin = new Thickness(10, 0, 0, 0);
+        badge.Cursor = System.Windows.Input.Cursors.Hand;
+        badge.ToolTip = approvalBlocking
+            ? "当前已开启命令审批（无弹窗，需在「动态与控制」中放行），点击前往设置"
+            : "点击前往「设置」调整权限策略";
+        badge.MouseLeftButtonUp += (_, _) => _host.Navigate(3);
         titleRow.Children.Add(badge);
         heroText.Children.Add(titleRow);
 
@@ -276,10 +285,10 @@ public sealed class HomePage : UserControl, ILinkDeskPage
         return card;
     }
 
-    private static string PresetLabel(string preset) => preset switch
+    private static string PresetLabel(string preset, bool approvalBlocking) => preset switch
     {
         "readonly" => "仅只读",
         "full" => "完全访问",
-        _ => "均衡审批"
+        _ => approvalBlocking ? "需审批" : "均衡放行"
     };
 }

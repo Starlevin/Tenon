@@ -182,10 +182,11 @@ public sealed class CommandPaletteWindow : Window
                 CornerRadius = new CornerRadius(9),
                 Cursor = Cursors.Hand
             };
-            if (i == 0) item.SetResourceReference(Border.BackgroundProperty, "NavHoverBrush");
+            int idx = i;
+            if (idx == 0) item.SetResourceReference(Border.BackgroundProperty, "NavHoverBrush");
             else item.Background = System.Windows.Media.Brushes.Transparent;
             item.MouseEnter += (_, _) => item.SetResourceReference(Border.BackgroundProperty, "NavHoverBrush");
-            item.MouseLeave += (_, _) => { if (i != 0) item.Background = System.Windows.Media.Brushes.Transparent; };
+            item.MouseLeave += (_, _) => { if (idx != 0) item.Background = System.Windows.Media.Brushes.Transparent; };
             item.MouseLeftButtonUp += (_, _) => { Close(); cmd.Run(); };
             _list.Children.Add(item);
         }

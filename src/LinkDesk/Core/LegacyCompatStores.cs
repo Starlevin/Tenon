@@ -130,8 +130,24 @@ public static class AccessPolicyStore
         return new AccessPolicy { WritableRoots = DefaultWritableRoots() };
     }
 
-    public static void Save(AccessPolicy policy) =>
+    /// <summary>根据实际生效的 access-policy.json 推导真实权限预设，避免界面显示与实际策略失步。</summary>
+    public static string DerivePreset(AccessPolicy p)
+    {
+        if (!p.AllowCommand && !p.AllowPrivateDesktop) return "readonly";
+        if (p.AllowCommand && !p.ApprovalEnabled) return "full";
+        return "balanced";
+    }
+
+    public static void Save(AccessPolicy policy)
+    {
         PairStore.WriteAtomic(ActivePath, JsonSerializer.Serialize(policy, Opt));
+        string derived = DerivePreset(policy);
+        if (AppConfigStore.Current.SecurityPreset != derived)
+        {
+            AppConfigStore.Current.SecurityPreset = derived;
+            AppConfigStore.Save();
+        }
+    }
 
     /// <summary>按三档预设一键调整安全策略（readonly / balanced / full）。</summary>
     public static void ApplyPreset(string preset)
@@ -159,8 +175,6 @@ public static class AccessPolicyStore
                 break;
         }
         Save(p);
-        AppConfigStore.Current.SecurityPreset = preset is "readonly" or "full" ? preset : "balanced";
-        AppConfigStore.Save();
     }
 }
 

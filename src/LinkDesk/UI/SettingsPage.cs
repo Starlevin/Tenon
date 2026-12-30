@@ -46,9 +46,10 @@ public sealed class SettingsPage : UserControl, ILinkDeskPage
 
         // 1. 安全与权限（macOS 分组）
         AddSectionHeader("安全与权限");
+        string livePreset = AccessPolicyStore.DerivePreset(policy);
         var presetCtrl = UiFactory.SegmentedControl(
             new[] { ("readonly", "仅只读"), ("balanced", "均衡审批"), ("full", "完全放开") },
-            cfg.SecurityPreset,
+            livePreset,
             id =>
             {
                 AccessPolicyStore.ApplyPreset(id);
@@ -61,13 +62,14 @@ public sealed class SettingsPage : UserControl, ILinkDeskPage
         {
             policy.ApprovalEnabled = swApprove.IsChecked == true;
             AccessPolicyStore.Save(policy);
-            _host.ShowToast(policy.ApprovalEnabled ? "高危操作将先由你确认" : "已关闭操作前确认");
+            _host.ShowToast(policy.ApprovalEnabled ? "已开启命令审批（无弹窗，请在「动态与控制」放行）" : "已关闭操作前确认");
+            Render();
         };
 
         var secRows = new List<UIElement>
         {
-            UiFactory.SettingRow("默认权限预设", "一键切换所有已连接 AI 的操作边界。", presetCtrl),
-            UiFactory.SettingRow("高危操作审批", "运行命令、结束进程或启动软件前先询问你。", swApprove),
+            UiFactory.SettingRow("默认权限预设", "一键切换所有已连接 AI 的操作边界，始终与实际生效策略保持一致。", presetCtrl),
+            UiFactory.SettingRow("高危操作审批", "开启后运行命令、结束进程或启动软件会进入「动态与控制」等待手动放行（无弹窗，120 秒未确认则拒绝）。", swApprove),
             BuildFolderRow(policy)
         };
         _root.Children.Add(UiFactory.GroupedList(secRows, margin: new Thickness(0, 0, 0, 22)));
