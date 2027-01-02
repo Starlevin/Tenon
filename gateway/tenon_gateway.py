@@ -12,6 +12,7 @@
 """
 
 import argparse
+import asyncio
 import base64
 import io
 import json
@@ -24,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
@@ -89,6 +91,11 @@ HOP_BY_HOP_HEADERS = {
 }
 
 SHARED_MEDIA: dict[str, dict] = {}
+_MEDIA_LOCK = threading.Lock()
+_DNS_LOCK = threading.Lock()
+_DNS_CACHE_URL = ""
+_DNS_CACHE_TS = 0.0
+_DNS_CACHE_TTL = 300.0
 SECRET_FILE = DATA_DIR / "proxy_secret.txt"
 ICON_PNG_BYTES = b""
 ICON_ICO_BYTES = b""
@@ -134,7 +141,21 @@ def find_ffmpeg() -> str | None:
     return None
 
 
-def detect_public_base_url(request: Request | None = None) -> str:
+def extract_fallback_base_url(request: Request | None) -> str:
+    if request is not None:
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+        if host:
+            scheme = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+            return f"{scheme}://{host}"
+    return f"http://{LISTEN_HOST}:{LISTEN_PORT}"
+
+
+def detect_public_base_url(fallback_base: str = "") -> str:
+    global _DNS_CACHE_URL, _DNS_CACHE_TS
+    now = time.monotonic()
+    with _DNS_LOCK:
+        if _DNS_CACHE_URL and (now - _DNS_CACHE_TS) < _DNS_CACHE_TTL:
+            return _DNS_CACHE_URL
     try:
         ts_exe = r"C:\Program Files\Tailscale\tailscale.exe"
         if not pathlib.Path(ts_exe).exists():
@@ -152,15 +173,14 @@ def detect_public_base_url(request: Request | None = None) -> str:
             obj = json.loads(proc.stdout)
             dns = str(obj.get("Self", {}).get("DNSName") or "").strip().rstrip(".")
             if dns:
-                return f"https://{dns}:{FUNNEL_PORT}"
+                url = f"https://{dns}:{FUNNEL_PORT}"
+                with _DNS_LOCK:
+                    _DNS_CACHE_URL = url
+                    _DNS_CACHE_TS = time.monotonic()
+                return url
     except Exception:
         pass
-    if request is not None:
-        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
-        if host:
-            scheme = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
-            return f"{scheme}://{host}"
-    return f"http://{LISTEN_HOST}:{LISTEN_PORT}"
+    return fallback_base or f"http://{LISTEN_HOST}:{LISTEN_PORT}"
 
 
 def validate_media_path(raw_path: str, allowed_exts: set[str]) -> pathlib.Path:
@@ -180,8 +200,9 @@ def validate_media_path(raw_path: str, allowed_exts: set[str]) -> pathlib.Path:
 
 def cleanup_expired_shares() -> None:
     now = time.time()
-    for k in [k for k, v in SHARED_MEDIA.items() if v["expires"] <= now]:
-        SHARED_MEDIA.pop(k, None)
+    with _MEDIA_LOCK:
+        for k in [k for k, v in SHARED_MEDIA.items() if v["expires"] <= now]:
+            SHARED_MEDIA.pop(k, None)
 
 
 def format_timestamp(sec: float) -> str:
@@ -235,15 +256,16 @@ def build_extra_tools_schema() -> list[dict]:
 EXTRA_TOOL_NAMES = {t["name"] for t in build_extra_tools_schema()}
 
 
-def create_share_record(raw_path: str, ttl_minutes: int, request: Request | None = None) -> dict:
+def create_share_record(raw_path: str, ttl_minutes: int, fallback_base: str = "") -> dict:
     cleanup_expired_shares()
     p = validate_media_path(raw_path, SHARE_EXTS)
     ttl_min = max(1, min(120, int(ttl_minutes or 15)))
     mime = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
     share_id = secrets.token_urlsafe(24)
     expires = time.time() + ttl_min * 60
-    SHARED_MEDIA[share_id] = {"path": p, "mime": mime, "name": p.name, "expires": expires}
-    base = detect_public_base_url(request).rstrip("/")
+    with _MEDIA_LOCK:
+        SHARED_MEDIA[share_id] = {"path": p, "mime": mime, "name": p.name, "expires": expires}
+    base = detect_public_base_url(fallback_base).rstrip("/")
     return {
         "url": f"{base}/m/{share_id}",
         "name": p.name,
@@ -359,7 +381,13 @@ async def local_share(request: Request) -> Response:
         return Response("Forbidden", status_code=403)
     try:
         payload = await request.json()
-        info = create_share_record(str(payload.get("path", "")), int(payload.get("ttl_minutes") or 15), request)
+        fallback = extract_fallback_base_url(request)
+        info = await asyncio.to_thread(
+            create_share_record,
+            str(payload.get("path", "")),
+            int(payload.get("ttl_minutes") or 15),
+            fallback,
+        )
         return JSONResponse(info)
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
@@ -370,23 +398,25 @@ async def local_status(request: Request) -> Response:
     if not is_direct_loopback(request):
         return Response("Forbidden", status_code=403)
     cleanup_expired_shares()
+    with _MEDIA_LOCK:
+        active = len(SHARED_MEDIA)
     return JSONResponse({
         "ok": True,
-        "version": "3.0.0",
-        "active_shares": len(SHARED_MEDIA),
+        "version": "3.0.1",
+        "active_shares": active,
         "ffmpeg": bool(find_ffmpeg()),
         "tools": sorted(EXTRA_TOOL_NAMES),
     })
 
 
-def handle_local_tool_call(rpc_id, name: str, args: dict, request: Request) -> Response:
+def handle_local_tool_call(rpc_id, name: str, args: dict, fallback_base: str) -> Response:
     try:
         if name == "view_local_image":
             result = run_view_local_image(args)
         elif name == "preview_local_video":
             result = run_preview_local_video(args)
         elif name == "share_local_media":
-            info = create_share_record(str(args.get("path", "")), int(args.get("ttl_minutes") or 15), request)
+            info = create_share_record(str(args.get("path", "")), int(args.get("ttl_minutes") or 15), fallback_base)
             result = {
                 "content": [{
                     "type": "text",
@@ -424,8 +454,6 @@ def patch_json_response(payload_bytes: bytes, mode: str) -> bytes | None:
         icons = [
             {"src": PUBLIC_ICON_URL, "mimeType": "image/png", "sizes": ["256x256"]},
         ]
-        if ICON_DATA_URI:
-            icons.append({"src": ICON_DATA_URI, "mimeType": "image/png", "sizes": ["128x128"]})
         si["icons"] = icons
         return json.dumps(obj, ensure_ascii=False).encode("utf-8")
     if mode == "tools/list":
@@ -463,12 +491,14 @@ def patch_response_body(raw_bytes: bytes, ctype: str, mode: str) -> tuple[bytes,
 async def serve_shared_media(request: Request) -> Response:
     cleanup_expired_shares()
     sid = request.path_params.get("share_id", "")
-    entry = SHARED_MEDIA.get(sid)
+    with _MEDIA_LOCK:
+        entry = SHARED_MEDIA.get(sid)
     if not entry:
         return Response("Not Found or Expired", status_code=404)
     fp: pathlib.Path = entry["path"]
     if not fp.exists() or not fp.is_file():
-        SHARED_MEDIA.pop(sid, None)
+        with _MEDIA_LOCK:
+            SHARED_MEDIA.pop(sid, None)
         return Response("Not Found", status_code=404)
 
     size = fp.stat().st_size
@@ -523,8 +553,15 @@ async def serve_favicon_png(_: Request) -> Response:
     return Response(content=ICON_PNG_BYTES, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
+def log_access(msg: str) -> None:
+    """写入脱敏访问日志（不含密钥、令牌与调用参数），便于定位断连来源。"""
+    ts = time.strftime("%Y-%m-%d %H:%M:%S")
+    print(f"[{ts}] {msg}")
+
+
 async def proxy_mcp(request: Request) -> Response:
     if not secrets.compare_digest(request.url.path, EXPECTED_PATH):
+        log_access(f"{request.method} /unknown-path status=404")
         return Response("Not Found", status_code=404)
     if request.method == "OPTIONS":
         return Response(status_code=204, headers={
@@ -534,26 +571,46 @@ async def proxy_mcp(request: Request) -> Response:
             "Access-Control-Expose-Headers": "Mcp-Session-Id, Mcp-Protocol-Version",
         })
 
+    t0 = time.monotonic()
     body = await request.body()
     mode: str | None = None
+    rpc_method = "-"
+    rpc_tool = ""
     if request.method == "POST" and body:
         try:
             req_json = json.loads(body.decode("utf-8"))
             if isinstance(req_json, dict):
                 mn = req_json.get("method")
+                if isinstance(mn, str) and mn:
+                    rpc_method = mn
                 if mn in ("initialize", "tools/list"):
                     mode = mn
                 elif mn == "tools/call":
                     prms = req_json.get("params") or {}
                     tn = prms.get("name")
+                    if isinstance(tn, str) and tn:
+                        rpc_tool = tn
                     if tn in EXTRA_TOOL_NAMES:
-                        return handle_local_tool_call(req_json.get("id"), tn, prms.get("arguments") or {}, request)
+                        fallback = extract_fallback_base_url(request)
+                        resp_local = await asyncio.to_thread(
+                            handle_local_tool_call,
+                            req_json.get("id"),
+                            tn,
+                            prms.get("arguments") or {},
+                            fallback,
+                        )
+                        ms = int((time.monotonic() - t0) * 1000)
+                        log_access(f"POST /mcp method=tools/call tool={rpc_tool} local=1 status={resp_local.status_code} ms={ms}")
+                        return resp_local
         except Exception:
             mode = None
+
+    tag = f"{request.method} /mcp method={rpc_method}" + (f" tool={rpc_tool}" if rpc_tool else "")
 
     try:
         upstream_url, token = load_okuse_target()
     except Exception as exc:
+        log_access(f"{tag} status=502 err=target_unavailable:{type(exc).__name__}")
         return JSONResponse({"error": f"ok-use 不可用: {exc}"}, status_code=502)
     if request.url.query:
         upstream_url = f"{upstream_url}?{request.url.query}"
@@ -565,18 +622,25 @@ async def proxy_mcp(request: Request) -> Response:
         try:
             resp = await client.send(req, stream=False)
         except Exception as exc:
+            ms = int((time.monotonic() - t0) * 1000)
+            log_access(f"{tag} status=502 ms={ms} err={type(exc).__name__}")
             return JSONResponse({"error": f"连接本机 ok-use 失败: {exc}"}, status_code=502)
         rh = {k: v for k, v in resp.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
         rh.setdefault("Access-Control-Expose-Headers", "Mcp-Session-Id, Mcp-Protocol-Version")
         nb, media = patch_response_body(resp.content, resp.headers.get("content-type", "").lower(), mode)
+        ms = int((time.monotonic() - t0) * 1000)
+        log_access(f"{tag} status={resp.status_code} ms={ms} bytes={len(nb)}")
         return Response(content=nb, status_code=resp.status_code, headers=rh, media_type=media)
 
     try:
         resp = await client.send(req, stream=True)
     except Exception as exc:
+        ms = int((time.monotonic() - t0) * 1000)
+        log_access(f"{tag} status=502 ms={ms} err={type(exc).__name__}")
         return JSONResponse({"error": f"连接本机 ok-use 失败: {exc}"}, status_code=502)
     rh = {k: v for k, v in resp.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
     rh.setdefault("Access-Control-Expose-Headers", "Mcp-Session-Id, Mcp-Protocol-Version")
+    log_access(f"{tag} status={resp.status_code} ms={int((time.monotonic() - t0) * 1000)}")
 
     async def body_stream() -> AsyncIterator[bytes]:
         try:
@@ -612,6 +676,20 @@ async def not_found(_: Request) -> Response:
 
 @asynccontextmanager
 async def lifespan(_: Starlette):
+    # 静默忽略 Windows Proactor 对端提前断开产生的无害 WinError 10054，避免刷爆日志
+    loop = asyncio.get_running_loop()
+    orig_handler = loop.get_exception_handler()
+
+    def quiet_handler(cur_loop, context):
+        exc = context.get("exception")
+        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError)):
+            return
+        if orig_handler is not None:
+            orig_handler(cur_loop, context)
+        else:
+            cur_loop.default_exception_handler(context)
+
+    loop.set_exception_handler(quiet_handler)
     yield
     await client.aclose()
 
